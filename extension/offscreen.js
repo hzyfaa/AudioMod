@@ -1,52 +1,66 @@
 import { createEqualizer, EQ_FREQUENCIES } from "./equalizer.js";
 import { createReverb } from "./reverb.js";
 
-let stream = null;
-let context = null;
-let source = null;
-let gain = null;
-let volume = 100;
-let equalizer = null;
-let reverb = null;
+// One entry per captured tab. The key (tab ID) says whose session it is;
+// session.sessionId says which Start created it.
+const sessions = new Map();
 
-async function stopAudio() {
-	const oldStream = stream;
-	const oldContext = context;
-	const oldSource = source;
-	const oldGain = gain;
-	const oldEqualizer = equalizer;
-	const oldReverb = reverb;
-
-	stream = null;
-	context = null;
-	source = null;
-	gain = null;
-	equalizer = null;
-	reverb = null;
-	volume = 100;
-
-	if (oldStream) {
-		for (const track of oldStream.getTracks()) {
+// Stop and disconnect everything one session owns. Safe on a half-built
+// session, because any field may still be null.
+async function releaseSession(session) {
+	if (session.stream) {
+		for (const track of session.stream.getTracks()) {
 			track.onended = null;
 			track.stop();
 		}
 	}
 
-	oldSource?.disconnect();
-	oldGain?.disconnect();
-	oldEqualizer?.disconnect();
-	oldReverb?.disconnect();
+	session.source?.disconnect();
+	session.gain?.disconnect();
+	session.equalizer?.disconnect();
+	session.reverb?.disconnect();
 
-	if (oldContext && oldContext.state !== "closed") {
-		await oldContext.close();
+	if (session.context && session.context.state !== "closed") {
+		await session.context.close();
 	}
 }
 
-async function startAudio(streamId) {
-	await stopAudio();
+// Stop one tab's session. Does nothing if that tab has none,
+// so calling it twice is harmless.
+async function stopSession(tabId) {
+	const session = sessions.get(tabId);
+
+	if (!session) return;
+
+	// Remove it first, so late callbacks can see it is no longer current.
+	sessions.delete(tabId);
+	await releaseSession(session);
+}
+
+async function startAudio(streamId, tabId, sessionId) {
+	if (!Number.isInteger(tabId) || !sessionId) {
+		throw new Error("Starting audio needs a tab and a session.");
+	}
+
+	// Replace only this tab's previous run. Other tabs are untouched.
+	await stopSession(tabId);
+
+	const session = {
+		tabId,
+		sessionId,
+		stream: null,
+		context: null,
+		source: null,
+		gain: null,
+		volume: 100,
+		equalizer: null,
+		reverb: null,
+	};
+
+	sessions.set(tabId, session);
 
 	try {
-		stream = await navigator.mediaDevices.getUserMedia({
+		session.stream = await navigator.mediaDevices.getUserMedia({
 			audio: {
 				mandatory: {
 					chromeMediaSource: "tab",
@@ -56,99 +70,129 @@ async function startAudio(streamId) {
 			video: false,
 		});
 
-		context = new AudioContext();
-		source = context.createMediaStreamSource(stream);
-		gain = context.createGain();
-		gain.gain.value = volume / 100;
+		const context = new AudioContext();
+		session.context = context;
+		session.source = context.createMediaStreamSource(session.stream);
+		session.gain = context.createGain();
+		session.gain.gain.value = session.volume / 100;
 
-		equalizer = createEqualizer(context);
-		reverb = createReverb(context);
+		session.equalizer = createEqualizer(context);
+		session.reverb = createReverb(context);
 
-		source.connect(equalizer.input);
-		equalizer.output.connect(reverb.input);
-		reverb.output.connect(gain);
-		gain.connect(context.destination);
+		session.source.connect(session.equalizer.input);
+		session.equalizer.output.connect(session.reverb.input);
+		session.reverb.output.connect(session.gain);
+		session.gain.connect(context.destination);
 
 		await context.resume();
 
-		for (const track of stream.getTracks()) {
+		for (const track of session.stream.getTracks()) {
 			track.onended = () => {
-				void stopAudio()
+				// Ignore a late event from a run that has already been replaced or stopped.
+				if (sessions.get(tabId) !== session) return;
+
+				void stopSession(tabId)
 					.then(() =>
 						chrome.runtime.sendMessage({
 							target: "background",
 							type: "ended",
+							tabId,
+							sessionId,
 						}),
 					)
 					.catch(console.error);
 			};
 		}
 	} catch (error) {
-		await stopAudio();
+		if (sessions.get(tabId) === session) {
+			sessions.delete(tabId);
+		}
+
+		await releaseSession(session);
 		throw error;
 	}
 }
 
-function setVolume(value) {
+// Find the tab's live session, or explain why the command cannot run.
+function activeSession(tabId, action) {
+	const session = sessions.get(tabId);
+
+	if (!session?.stream?.active || !session.context) {
+		throw new Error(`Start audio processing before ${action}.`);
+	}
+
+	return session;
+}
+
+function setVolume(session, value) {
 	if (!Number.isFinite(value)) {
 		throw new Error("Volume must be a finite number.");
 	}
 
-	if (!stream?.active || !context || !gain) {
-		throw new Error("Start audio processing before changing volume.");
-	}
+	session.volume = Math.min(200, Math.max(0, value));
 
-	volume = Math.min(200, Math.max(0, value));
+	const { gain, context } = session;
 
 	gain.gain.cancelScheduledValues(context.currentTime);
-	gain.gain.setTargetAtTime(volume / 100, context.currentTime, 0.015);
+	gain.gain.setTargetAtTime(session.volume / 100, context.currentTime, 0.015);
+}
+
+// Report one tab's state. A tab without a session reports defaults,
+// never another tab's values.
+function describeSession(tabId) {
+	const session = sessions.get(tabId);
+
+	return {
+		ok: true,
+		active: session?.stream?.active ?? false,
+		capturedTabId: session ? tabId : null,
+		captureSessionId: session?.sessionId ?? null,
+		volume: session?.volume ?? 100,
+		eq: session?.equalizer?.getGains() ?? EQ_FREQUENCIES.map(() => 0),
+		reverb: session?.reverb?.getAmount() ?? 0,
+		sessionCount: sessions.size,
+	};
 }
 
 async function handleMessage(message) {
+	const { tabId } = message;
+
 	switch (message.type) {
 		case "start":
-			await startAudio(message.streamId);
+			await startAudio(message.streamId, tabId, message.sessionId);
 			break;
 
 		case "stop":
-			await stopAudio();
+			await stopSession(tabId);
 			break;
 
 		case "volume":
-			setVolume(message.volume);
+			setVolume(activeSession(tabId, "changing volume"), message.volume);
 			break;
 
 		case "eq":
-			if (!stream?.active || !equalizer) {
-				throw new Error(
-					"Start audio processing before changing the equalizer.",
-				);
-			}
-
-			equalizer.setBand(message.index, message.value);
+			activeSession(tabId, "changing the equalizer").equalizer.setBand(
+				message.index,
+				message.value,
+			);
 			break;
 
 		case "reverb":
-			if (!stream?.active || !reverb) {
-				throw new Error("Start audio processing before changing reverb.");
-			}
-
-			reverb.setAmount(message.value);
+			activeSession(tabId, "changing reverb").reverb.setAmount(message.value);
 			break;
 
-		case "reset":
-			if (!stream?.active || !equalizer || !reverb) {
-				throw new Error("Start audio processing before resetting effects.");
-			}
+		case "reset": {
+			const session = activeSession(tabId, "resetting effects");
 
-			setVolume(100);
+			setVolume(session, 100);
 
 			EQ_FREQUENCIES.forEach((_, index) => {
-				equalizer.setBand(index, 0);
+				session.equalizer.setBand(index, 0);
 			});
 
-			reverb.setAmount(0);
+			session.reverb.setAmount(0);
 			break;
+		}
 
 		case "status":
 			break;
@@ -157,13 +201,7 @@ async function handleMessage(message) {
 			throw new Error("Unknown audio command.");
 	}
 
-	return {
-		ok: true,
-		active: stream?.active ?? false,
-		volume,
-		eq: equalizer?.getGains() ?? EQ_FREQUENCIES.map(() => 0),
-		reverb: reverb?.getAmount() ?? 0,
-	};
+	return describeSession(tabId);
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {

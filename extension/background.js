@@ -1,15 +1,33 @@
 import { EQ_FREQUENCIES } from "./equalizer.js";
+import { controlMedia } from "./mediaController.js";
+import { emptyMediaState } from "./mediaState.js";
 
 let pending = Promise.resolve();
 
-async function showState(active) {
-	await chrome.action.setBadgeText({
-		text: active ? "ON" : "",
-	});
+async function showState(active, tabId) {
+	await chrome.action.setBadgeText({ text: "" });
+	await chrome.action.setTitle({ title: "Open AudioMod" });
 
-	await chrome.action.setTitle({
-		title: active ? "AudioMod is active" : "Open AudioMod",
-	});
+	if (!Number.isInteger(tabId)) return;
+
+	try {
+		await chrome.action.setBadgeText({
+			tabId,
+			text: active ? "ON" : "",
+		});
+
+		await chrome.action.setTitle({
+			tabId,
+			title: active ? "AudioMod is active on this tab" : "Open AudioMod",
+		});
+	} catch (error) {
+		try {
+			await chrome.tabs.get(tabId);
+		} catch {
+			return;
+		}
+		throw error;
+	}
 }
 
 async function sendToAudio(type, extra = {}) {
@@ -26,117 +44,274 @@ async function sendToAudio(type, extra = {}) {
 	return response;
 }
 
-async function getState() {
+// Every command must name its tab. Nothing guesses "the active tab".
+function requireTabId(message) {
+	if (!Number.isInteger(message.tabId)) {
+		throw new Error("AudioMod needs to know which tab this command is for.");
+	}
+
+	return message.tabId;
+}
+
+// One tab's audio state. A tab without a session gets defaults.
+async function getAudioState(tabId) {
 	if (!(await chrome.offscreen.hasDocument())) {
 		return {
 			ok: true,
 			active: false,
+			capturedTabId: null,
+			captureSessionId: null,
 			volume: 100,
 			eq: EQ_FREQUENCIES.map(() => 0),
 			reverb: 0,
+			sessionCount: 0,
 		};
 	}
 
-	return sendToAudio("status");
+	return sendToAudio("status", { tabId });
 }
 
-async function stopCapture() {
-	try {
-		if (await chrome.offscreen.hasDocument()) {
-			try {
-				await sendToAudio("stop");
-			} finally {
-				await chrome.offscreen.closeDocument();
-			}
+// Everything the popup shows for one tab: audio settings plus its players.
+async function getState(tabId) {
+	const audio = await getAudioState(tabId);
+
+	let media = emptyMediaState();
+	let capturedTabTitle = null;
+
+	if (audio.active) {
+		try {
+			const tab = await chrome.tabs.get(tabId);
+			capturedTabTitle = tab.title || `Tab ${tabId}`;
+		} catch {
+			capturedTabTitle = `Tab ${tabId}`;
 		}
-	} finally {
-		await showState(false);
+
+		try {
+			media = await runMediaCommand(tabId, audio.captureSessionId, "read");
+		} catch (error) {
+			media = emptyMediaState("Speed unavailable: " + error.message);
+		}
 	}
+
+	return {
+		...audio,
+		...media,
+		capturedTabTitle,
+		currentTabId: tabId,
+	};
 }
 
-async function startCapture() {
-	const state = await getState();
-
-	if (state.active) {
-		throw new Error("Stop the current session before starting another.");
+async function runMediaCommand(tabId, sessionId, action, payload = {}) {
+	if (!Number.isInteger(tabId) || !sessionId) {
+		throw new Error("Stop and restart AudioMod to enable speed control.");
 	}
 
-	const [tab] = await chrome.tabs.query({
-		active: true,
-		currentWindow: true,
+	const results = await chrome.scripting.executeScript({
+		target: { tabId },
+		world: "ISOLATED",
+		func: controlMedia,
+		args: [sessionId, action, payload],
 	});
 
-	if (tab?.id === undefined) {
-		throw new Error("No browser tab was selected.");
+	const result = results[0]?.result;
+
+	if (!result?.ok) {
+		throw new Error(result?.error ?? "Could not inspect this page's players.");
 	}
 
-	// remove inactive document after a captured tab closed
-	await stopCapture();
+	return result;
+}
+
+// Run a player command on this tab, using this tab's current run ID.
+async function commandPlayer(tabId, action, payload = {}) {
+	const audio = await getAudioState(tabId);
+
+	if (!audio.active) {
+		throw new Error("Start audio processing first.");
+	}
+
+	return runMediaCommand(tabId, audio.captureSessionId, action, payload);
+}
+
+async function restorePlayers(tabId, sessionId) {
+	if (!Number.isInteger(tabId) || !sessionId) {
+		return "";
+	}
 
 	try {
-		await chrome.offscreen.createDocument({
-			url: "offscreen.html",
-			reasons: ["USER_MEDIA"],
-			justification: "Process and play audio captured from a browser tab.",
-		});
+		await runMediaCommand(tabId, sessionId, "restore");
 
-		const streamId = await chrome.tabCapture.getMediaStreamId({
-			targetTabId: tab.id,
-		});
-
-		await sendToAudio("start", { streamId });
+		return "";
 	} catch (error) {
 		try {
-			await stopCapture();
+			await chrome.tabs.get(tabId);
+		} catch {
+			// A closed tab no longer has a player to restore.
+			return "";
+		}
+
+		console.warn("AudioMod could not restore player settings:", error);
+
+		return (
+			"Some player settings could not be restored. " +
+			"Check the website's playback speed."
+		);
+	}
+}
+
+// Close the shared audio host only when no tab is using it.
+async function closeHostIfIdle() {
+	if (!(await chrome.offscreen.hasDocument())) return;
+
+	const { sessionCount } = await sendToAudio("status");
+
+	if (sessionCount === 0) {
+		await chrome.offscreen.closeDocument();
+	}
+}
+
+// Stop one tab. Other tabs keep running.
+async function stopCapture(tabId) {
+	let warning = "";
+
+	try {
+		const state = await getAudioState(tabId);
+		warning = await restorePlayers(tabId, state.captureSessionId);
+	} catch (error) {
+		warning = "Could not read this tab's session: " + error.message;
+	}
+
+	try {
+		if (await chrome.offscreen.hasDocument()) {
+			await sendToAudio("stop", { tabId });
+			await closeHostIfIdle();
+		}
+	} finally {
+		await showState(false, tabId);
+	}
+
+	return warning;
+}
+
+// Start one tab. Sessions on other tabs are left alone.
+async function startCapture(tabId) {
+	const state = await getAudioState(tabId);
+
+	if (state.active) {
+		return "";
+	}
+
+	try {
+		if (!(await chrome.offscreen.hasDocument())) {
+			await chrome.offscreen.createDocument({
+				url: "offscreen.html",
+				reasons: ["USER_MEDIA"],
+				justification: "Process and play audio captured from browser tabs.",
+			});
+		}
+
+		const streamId = await chrome.tabCapture.getMediaStreamId({
+			targetTabId: tabId,
+		});
+
+		await sendToAudio("start", {
+			streamId,
+			tabId,
+			sessionId: crypto.randomUUID(),
+		});
+	} catch (error) {
+		// Clean up only this tab's partial start.
+		try {
+			await stopCapture(tabId);
 		} catch (cleanupError) {
 			console.error("AudioMod cleanup failed:", cleanupError);
 		}
 
 		throw error;
 	}
+
+	return "";
 }
 
 async function handleCommand(message) {
+	const tabId = requireTabId(message);
+	let warning = "";
+
 	switch (message.type) {
 		case "start":
-			await startCapture();
+			warning = await startCapture(tabId);
 			break;
 
 		case "stop":
-			await stopCapture();
+			warning = await stopCapture(tabId);
 			break;
 
 		case "volume":
-			await sendToAudio("volume", { volume: message.volume });
-			break;
-
-		case "status":
-
-		case "ended":
-			break;
+			return sendToAudio("volume", {
+				tabId,
+				volume: message.volume,
+			});
 
 		case "eq":
-			await sendToAudio("eq", {
+			return sendToAudio("eq", {
+				tabId,
 				index: message.index,
 				value: message.value,
 			});
-			break;
 
 		case "reverb":
-			await sendToAudio("reverb", { value: message.value });
+			return sendToAudio("reverb", {
+				tabId,
+				value: message.value,
+			});
+
+		case "speed":
+			await commandPlayer(tabId, "set", {
+				value: message.value,
+				playerId: message.playerId,
+			});
+			break;
+
+		case "player":
+			await commandPlayer(tabId, "select", {
+				id: message.id,
+			});
 			break;
 
 		case "reset":
-			await sendToAudio("reset");
+			await sendToAudio("reset", { tabId });
+
+			try {
+				await commandPlayer(tabId, "reset");
+			} catch (error) {
+				warning =
+					"Audio effects reset, but speed could not be reset: " + error.message;
+			}
+
+			break;
+
+		case "ended":
+			// The audio host already stopped this run. Restore its players
+			// (the media controller ignores an old run ID) and close the
+			// host if no tab is using it any more.
+			warning = await restorePlayers(tabId, message.sessionId);
+			await closeHostIfIdle();
+			break;
+
+		case "status":
 			break;
 
 		default:
 			throw new Error("Unknown AudioMod command.");
 	}
 
-	const state = await getState();
-	await showState(state.active);
-	return state;
+	const state = await getState(tabId);
+	await showState(state.active, tabId);
+
+	return {
+		...state,
+		warning,
+	};
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
