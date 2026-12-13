@@ -97,7 +97,6 @@ async function getState(tabId) {
 		...audio,
 		...media,
 		capturedTabTitle,
-		currentTabId: tabId,
 	};
 }
 

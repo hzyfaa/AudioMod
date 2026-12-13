@@ -10,6 +10,9 @@ export function controlMedia(sessionId, action, payload = {}) {
 	function restoreAll() {
 		if (!registry) return;
 
+		// Forget the chosen speed first, so restoring cannot trigger a reapply.
+		registry.desired = null;
+
 		const failures = [];
 
 		for (const [element, record] of registry.saved) {
@@ -25,6 +28,82 @@ export function controlMedia(sessionId, action, payload = {}) {
 			throw new Error(
 				"Some player settings could not be restored: " + failures.join("; "),
 			);
+		}
+	}
+
+	// Keep the user's latest speed choice when the same player loads a new
+	// video, such as YouTube's next video or autoplay.
+	//
+	// - For 5 seconds after a new video starts loading, any change away from
+	//   the remembered speed is the site resetting it, so AudioMod puts the
+	//   remembered speed back.
+	// - Outside that window, a change is the user's choice in the site's own
+	//   speed menu. AudioMod adopts it as the remembered speed after a short
+	//   pause. The pause is cancelled if a new video starts loading, because
+	//   some sites reset the speed just before loading the next video.
+	//
+	// The listeners look up the live registry, so they do nothing once the
+	// session is restored or replaced.
+	function keepSpeedOnNewVideo(element) {
+		const watched = (globalThis[key + "Watched"] ??= new WeakSet());
+
+		if (watched.has(element)) return;
+		watched.add(element);
+
+		let reapplyUntil = 0;
+		let adoptTimer = null;
+
+		function currentDesired() {
+			const desired = globalThis[key]?.desired;
+			return desired?.element === element ? desired : null;
+		}
+
+		function reapply() {
+			const desired = currentDesired();
+
+			if (!desired || Date.now() > reapplyUntil) return;
+
+			if (element.preservesPitch !== false) {
+				element.preservesPitch = false;
+			}
+
+			if (Math.abs(element.playbackRate - desired.rate) > 0.000001) {
+				element.playbackRate = desired.rate;
+			}
+		}
+
+		function adoptLater() {
+			clearTimeout(adoptTimer);
+
+			adoptTimer = setTimeout(() => {
+				const desired = currentDesired();
+
+				if (desired && Date.now() > reapplyUntil) {
+					desired.rate = element.playbackRate;
+				}
+			}, 1000);
+		}
+
+		element.addEventListener("loadstart", () => {
+			clearTimeout(adoptTimer);
+			reapplyUntil = Date.now() + 5000;
+			reapply();
+		});
+
+		element.addEventListener("ratechange", () => {
+			const desired = currentDesired();
+
+			if (!desired) return;
+
+			if (Date.now() <= reapplyUntil) {
+				reapply();
+			} else if (Math.abs(element.playbackRate - desired.rate) > 0.000001) {
+				adoptLater();
+			}
+		});
+
+		for (const type of ["loadedmetadata", "playing"]) {
+			element.addEventListener(type, reapply);
 		}
 	}
 
@@ -63,6 +142,7 @@ export function controlMedia(sessionId, action, payload = {}) {
 				nextId: 1,
 				selectedId: null,
 				saved: new Map(),
+				desired: null,
 			};
 
 			globalThis[key] = registry;
@@ -105,29 +185,23 @@ export function controlMedia(sessionId, action, payload = {}) {
 
 		scan(document);
 
-		function sourceKey(element) {
-			return (
-				element.ownerDocument.URL +
-				"|" +
-				(element.currentSrc || element.getAttribute("src") || "")
-			);
-		}
-
+		// A player that left the page gets its original settings back.
+		// A player that only loaded a new video is still the same player.
 		for (const [element, record] of registry.saved) {
-			if (!elements.includes(element) || record.source !== sourceKey(element)) {
+			if (!elements.includes(element)) {
+				if (registry.desired?.element === element) {
+					registry.desired = null;
+				}
+
 				restoreRecord(record);
 				registry.saved.delete(element);
 			}
 		}
 
 		const candidates = elements.map((element, index) => {
-			const identity = registry.ids.get(element);
-			const source = sourceKey(element);
-
-			if (!identity || identity.source !== source) {
+			if (!registry.ids.has(element)) {
 				registry.ids.set(element, {
 					id: `${registry.idPrefix}-${registry.nextId++}`,
-					source,
 				});
 			}
 
@@ -174,9 +248,9 @@ export function controlMedia(sessionId, action, payload = {}) {
 			registry.selectedId = choice.id;
 		}
 
-		let selected = candidates.find(
-			(item) => item.id === registry.selectedId && item.supported,
-		);
+		// Keep the chosen player while it is on the page, even while it is
+		// briefly unavailable because its next video is loading.
+		let selected = candidates.find((item) => item.id === registry.selectedId);
 
 		if (!selected) {
 			registry.selectedId = null;
@@ -215,11 +289,16 @@ export function controlMedia(sessionId, action, payload = {}) {
 					element,
 					rate: previousRate,
 					pitch: previousPitch,
-					source: sourceKey(element),
 				});
 			}
 
 			const requestedRate = action === "reset" ? 1 : payload.value;
+			const previousDesired = registry.desired;
+
+			// Remember the new choice before touching the player, so a
+			// ratechange event from this change is never treated as the site's.
+			registry.desired =
+				action === "set" ? { element, rate: requestedRate } : null;
 
 			try {
 				if (element.preservesPitch !== false) {
@@ -233,7 +312,12 @@ export function controlMedia(sessionId, action, payload = {}) {
 				if (Math.abs(element.playbackRate - requestedRate) > 0.001) {
 					throw new Error("This player did not accept the requested speed.");
 				}
+
+				if (action === "set") {
+					keepSpeedOnNewVideo(element);
+				}
 			} catch (error) {
+				registry.desired = previousDesired;
 				element.playbackRate = previousRate;
 				element.preservesPitch = previousPitch;
 
@@ -250,6 +334,10 @@ export function controlMedia(sessionId, action, payload = {}) {
 				restoreRecord(record);
 				registry.saved.delete(element);
 			}
+		}
+
+		if (registry.desired && registry.desired.element !== selected?.element) {
+			registry.desired = null;
 		}
 
 		let speedMessage = selected

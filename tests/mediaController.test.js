@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { controlMedia } from "../extension/mediaController.js";
 
@@ -114,6 +114,116 @@ describe("general media controller", () => {
 
 		expect(setSpeed(0.5, previousId).ok).toBe(false);
 		expect(replacement.playbackRate).toBe(1.25);
+	});
+
+	it("keeps the chosen speed and player when the same player loads a new video", () => {
+		const video = createMedia();
+		const playerId = readState().selectedPlayerId;
+
+		setSpeed(0.75, playerId);
+
+		// What YouTube does for the next video: same element, new source,
+		// and the site puts the speed back to 1.
+		video.src = "https://example.com/next-video.mp4";
+		video.dispatchEvent(new Event("loadstart"));
+		video.playbackRate = 1;
+		video.dispatchEvent(new Event("ratechange"));
+
+		expect(video.playbackRate).toBe(0.75);
+		expect(video.preservesPitch).toBe(false);
+
+		// Opening the popup reads the page; that must not undo the speed.
+		const state = readState();
+
+		expect(state.selectedPlayerId).toBe(playerId);
+		expect(state.speed).toBe(0.75);
+		expect(video.playbackRate).toBe(0.75);
+
+		// Stop still restores the settings from before AudioMod.
+		controlMedia(sessionId, "restore");
+
+		expect(video.playbackRate).toBe(1.25);
+		expect(video.preservesPitch).toBe(true);
+	});
+
+	it("leaves later speed changes by the site alone", () => {
+		vi.useFakeTimers();
+
+		try {
+			const video = createMedia();
+
+			setSpeed(0.75);
+			video.dispatchEvent(new Event("loadstart"));
+
+			// Well after the new video loaded, the user picks a speed in the
+			// site's own menu.
+			vi.advanceTimersByTime(6000);
+			video.playbackRate = 1.5;
+			video.dispatchEvent(new Event("ratechange"));
+
+			expect(video.playbackRate).toBe(1.5);
+
+			// Pausing and playing again does not bring AudioMod's speed back.
+			video.dispatchEvent(new Event("playing"));
+
+			expect(video.playbackRate).toBe(1.5);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("carries the site's later speed choice over to the next video", () => {
+		vi.useFakeTimers();
+
+		try {
+			const video = createMedia();
+
+			setSpeed(0.75);
+
+			// The user picks 1.5 in the site's own speed menu.
+			video.playbackRate = 1.5;
+			video.dispatchEvent(new Event("ratechange"));
+			vi.advanceTimersByTime(1500);
+
+			expect(readState().speed).toBe(1.5);
+
+			// Next video: the site resets the speed to 1 while it loads.
+			video.dispatchEvent(new Event("loadstart"));
+			video.playbackRate = 1;
+			video.dispatchEvent(new Event("ratechange"));
+
+			expect(video.playbackRate).toBe(1.5);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("ignores a site reset that comes just before the next video loads", () => {
+		vi.useFakeTimers();
+
+		try {
+			const video = createMedia();
+
+			setSpeed(0.75);
+
+			// The site resets the speed, then starts loading the next video.
+			video.playbackRate = 1;
+			video.dispatchEvent(new Event("ratechange"));
+			vi.advanceTimersByTime(200);
+			video.dispatchEvent(new Event("loadstart"));
+
+			expect(video.playbackRate).toBe(0.75);
+
+			// The video after that still gets 0.75.
+			vi.advanceTimersByTime(10000);
+			video.dispatchEvent(new Event("loadstart"));
+			video.playbackRate = 1;
+			video.dispatchEvent(new Event("ratechange"));
+
+			expect(video.playbackRate).toBe(0.75);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("rejects invalid speeds without changing the player", () => {

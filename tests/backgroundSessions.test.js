@@ -283,6 +283,32 @@ describe("background with per-tab sessions", () => {
 		expect((await popup("status", 1)).active).toBe(true);
 	});
 
+	it("a restarted service worker still sees and controls running sessions", async () => {
+		await popup("start", 1);
+		await popup("reverb", 1, { value: 60 });
+		await popup("start", 2);
+
+		// Chrome stops the worker: its listener and memory are gone, while the
+		// offscreen document keeps playing. A message then starts a fresh copy.
+		const oldWorker = listeners[0];
+		listeners = listeners.filter((fn) => fn !== oldWorker);
+		vi.resetModules();
+		await import("../extension/background.js");
+
+		const a = await popup("status", 1);
+
+		expect(a.active).toBe(true);
+		expect(a.reverb).toBe(60);
+		expect((await popup("status", 3)).active).toBe(false);
+
+		await popup("stop", 2);
+
+		expect(streamFor(2).active).toBe(false);
+		expect(streamFor(1).active).toBe(true);
+		expect(chrome.offscreen.createDocument).toHaveBeenCalledTimes(1);
+		expect(chrome.offscreen.closeDocument).not.toHaveBeenCalled();
+	});
+
 	it("B's capture ending restores B and leaves A running", async () => {
 		await popup("start", 1);
 		await popup("start", 2);
