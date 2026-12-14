@@ -4,12 +4,9 @@ interface ProgressBarProps {
   currentTime: number;
   duration: number;
   onSeek: (time: number) => void;
-  min?: number;
-  max?: number;
-  step?: number;
 }
 
-// format seconds as [MM:SS]
+// Format seconds as M:SS, for example 3:07.
 const formatTime = (seconds: number): string => {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
   const mins = Math.floor(seconds / 60);
@@ -23,22 +20,19 @@ export function ProgressBar({
   currentTime,
   duration,
   onSeek,
-  min = 0,
-  max = duration,
-  step = 0.1,
 }: ProgressBarProps) {
-  const canSeek = Number.isFinite(max) && max > min;
+  const canSeek = Number.isFinite(duration) && duration > 0;
   const safeTime = Number.isFinite(currentTime)
-    ? Math.max(min, Math.min(currentTime, canSeek ? max : min))
-    : min;
+    ? Math.max(0, Math.min(currentTime, canSeek ? duration : 0))
+    : 0;
   return (
     <div className="max-w-sm w-full">
       <Slider
         aria-label="Playback position"
         disabled={!canSeek}
-        min={min}
-        max={canSeek ? max : min + 1}
-        step={step}
+        min={0}
+        max={canSeek ? duration : 1}
+        step={0.1}
         value={[safeTime]}
         onValueChange={([v]) => {
           onSeek(v);

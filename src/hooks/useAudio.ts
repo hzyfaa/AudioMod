@@ -1,18 +1,30 @@
 import { useRef, useState, useEffect, useCallback } from "react";
-import { createAudioGraph, type AudioGraph } from "@/audio/audioGraph";
+import {
+  createAudioGraph,
+  EQ_FREQUENCIES,
+  type AudioGraph,
+} from "@/audio/audioGraph";
 import { getAudioFileError } from "@/utils/audioFile";
+
+type PlaybackRequest = { request: number; pending: boolean };
+
+// Make any play request still in progress stale, so it can't start playback.
+function cancelPlayRequest(playback: PlaybackRequest) {
+  playback.request++;
+  playback.pending = false;
+}
 
 export function useAudio() {
   const audioRef = useRef<HTMLAudioElement>(null);
   const objectURLRef = useRef<string | null>(null);
   const contextRef = useRef<AudioContext | null>(null);
   const graphRef = useRef<AudioGraph | null>(null);
-  const playbackRef = useRef({ request: 0, pending: false });
+  const playbackRef = useRef<PlaybackRequest>({ request: 0, pending: false });
   const settingsRef = useRef({
     speed: 1,
     reverb: 0,
     boost: 0,
-    eq: [0, 0, 0, 0, 0, 0],
+    eq: EQ_FREQUENCIES.map(() => 0),
   });
   const [audioFile, setAudioFile] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -29,8 +41,7 @@ export function useAudio() {
     }
 
     const url = URL.createObjectURL(file);
-    playbackRef.current.request++;
-    playbackRef.current.pending = false;
+    cancelPlayRequest(playbackRef.current);
     audioRef.current?.pause();
     if (objectURLRef.current) URL.revokeObjectURL(objectURLRef.current);
     objectURLRef.current = url;
@@ -47,8 +58,7 @@ export function useAudio() {
     if (!audio || !objectURLRef.current) return;
 
     if (!audio.paused || playbackRef.current.pending) {
-      playbackRef.current.request++;
-      playbackRef.current.pending = false;
+      cancelPlayRequest(playbackRef.current);
       audio.pause();
       return;
     }
@@ -146,8 +156,7 @@ export function useAudio() {
     const onPlay = () => setIsPlaying(true);
     const onPause = () => setIsPlaying(false);
     const onError = () => {
-      playbackRef.current.request++;
-      playbackRef.current.pending = false;
+      cancelPlayRequest(playback);
       setIsPlaying(false);
       setDuration(0);
       setProgress(0);
@@ -164,8 +173,7 @@ export function useAudio() {
     audio.addEventListener("error", onError);
 
     return () => {
-      playback.request++;
-      playback.pending = false;
+      cancelPlayRequest(playback);
       audio.removeEventListener("timeupdate", onTimeUpdate);
       audio.removeEventListener("loadedmetadata", onMetadata);
       audio.removeEventListener("durationchange", onMetadata);

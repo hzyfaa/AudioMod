@@ -127,7 +127,7 @@ it("ignores a late ended event from a replaced run on the same tab", async () =>
 	const status = await send({ type: "status", tabId: 1 });
 
 	expect(streams[1].active).toBe(true);
-	expect(status.captureSessionId).toBe("run-2");
+	expect(status.sessionId).toBe("run-2");
 	expect(chrome.runtime.sendMessage).not.toHaveBeenCalled();
 });
 

@@ -1,5 +1,5 @@
 import { EQ_FREQUENCIES } from "./equalizer.js";
-import { emptyMediaState } from "./mediaState.js";
+import { emptyAudioState, emptyMediaState } from "./emptyState.js";
 
 const startButton = document.querySelector("#start");
 const stopButton = document.querySelector("#stop");
@@ -79,16 +79,10 @@ function updateControls() {
 
 function render(state) {
 	// Only trust a state that is about this popup's own tab.
-	active = state.active === true && state.capturedTabId === tabId;
+	active = state.active === true && state.tabId === tabId;
 
 	if (!active) {
-		state = {
-			...state,
-			...emptyMediaState(),
-			volume: 100,
-			reverb: 0,
-			eq: EQ_FREQUENCIES.map(() => 0),
-		};
+		state = { ...state, ...emptyAudioState(), ...emptyMediaState() };
 	}
 
 	volumeSlider.value = String(state.volume);
@@ -104,7 +98,7 @@ function render(state) {
 	speedNote.textContent = state.speedMessage;
 
 	statusText.textContent = active
-		? `Processing this tab: ${state.capturedTabTitle ?? "Untitled"}`
+		? `Processing this tab: ${state.tabTitle ?? "Untitled"}`
 		: "Ready. Start on a tab that is playing audio.";
 
 	if (state.warning) {

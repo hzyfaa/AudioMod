@@ -1,6 +1,10 @@
+import { EQ_FREQUENCIES } from "@/audio/audioGraph";
 import { EQSlider } from "@/components/controls/eq/EQSlider";
 
-const frequencies = ["60Hz", "150Hz", "400Hz", "1KHz", "2.4KHz", "15KHz"];
+// 60 -> "60Hz", 2400 -> "2.4KHz"
+function formatFrequency(frequency: number) {
+  return frequency >= 1000 ? `${frequency / 1000}KHz` : `${frequency}Hz`;
+}
 
 interface EqualizerProps {
   onChange: (index: number, value: number) => void;
@@ -9,15 +13,17 @@ interface EqualizerProps {
 export function Equalizer({ onChange }: EqualizerProps) {
   return (
     <div className="bg-transparent p-4">
-      {/* SLIDERS */}
       <div className="flex justify-between gap-4">
-        {frequencies.map((label, i) => (
-          <EQSlider
-            key={label}
-            label={label}
-            onChange={(v) => onChange(i, v)}
-          />
-        ))}
+        {EQ_FREQUENCIES.map((frequency, i) => {
+          const label = formatFrequency(frequency);
+          return (
+            <EQSlider
+              key={label}
+              label={label}
+              onChange={(v) => onChange(i, v)}
+            />
+          );
+        })}
       </div>
     </div>
   );

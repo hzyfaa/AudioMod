@@ -1,5 +1,5 @@
 # AudioMod
-Web audio player that allows you to upload local audio files and modify playback with audio effects.
+Audio effects in two forms: a web player for local audio files, and a Chrome extension that applies the same kinds of effects to the audio of any browser tab.
 
 ## Live Demo
 🔗 [Try it on Vercel](https://audio-mod.vercel.app)
@@ -24,3 +24,20 @@ Web audio player that allows you to upload local audio files and modify playback
    ```
    npm run dev
    ```
+
+## Chrome extension
+The extension in `extension/` is plain JavaScript with no build step. It is not yet published in the Chrome Web Store.
+
+1. Open `chrome://extensions` (Chrome 116 or newer) and turn on **Developer mode**.
+2. Click **Load unpacked** and choose the `extension/` folder.
+3. On a tab that is playing audio, open AudioMod from the toolbar and click **Start on this tab**.
+
+Each tab has its own independent session: volume, equalizer, reverb and speed apply only to that tab. Speed applies to every player in the tab, including ones that start later, and **Stop processing** restores each player's original speed.
+
+## Checks
+```
+npm test
+npm run lint
+npm run build
+```
+Tests cover the website and the extension with mocked browser APIs. The build covers the website only.

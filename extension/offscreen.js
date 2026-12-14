@@ -1,3 +1,4 @@
+import { emptyAudioState } from "./emptyState.js";
 import { createEqualizer, EQ_FREQUENCIES } from "./equalizer.js";
 import { createReverb } from "./reverb.js";
 
@@ -37,7 +38,7 @@ async function stopSession(tabId) {
 	await releaseSession(session);
 }
 
-async function startAudio(streamId, tabId, sessionId) {
+async function startSession(streamId, tabId, sessionId) {
 	if (!Number.isInteger(tabId) || !sessionId) {
 		throw new Error("Starting audio needs a tab and a session.");
 	}
@@ -46,7 +47,6 @@ async function startAudio(streamId, tabId, sessionId) {
 	await stopSession(tabId);
 
 	const session = {
-		tabId,
 		sessionId,
 		stream: null,
 		context: null,
@@ -141,16 +141,19 @@ function setVolume(session, value) {
 // never another tab's values.
 function describeSession(tabId) {
 	const session = sessions.get(tabId);
+	const state = { ok: true, ...emptyAudioState(), sessionCount: sessions.size };
 
+	if (!session) return state;
+
+	// A session that is still starting may not have its effects yet.
 	return {
-		ok: true,
-		active: session?.stream?.active ?? false,
-		capturedTabId: session ? tabId : null,
-		captureSessionId: session?.sessionId ?? null,
-		volume: session?.volume ?? 100,
-		eq: session?.equalizer?.getGains() ?? EQ_FREQUENCIES.map(() => 0),
-		reverb: session?.reverb?.getAmount() ?? 0,
-		sessionCount: sessions.size,
+		...state,
+		active: session.stream?.active ?? false,
+		tabId,
+		sessionId: session.sessionId,
+		volume: session.volume,
+		eq: session.equalizer?.getGains() ?? state.eq,
+		reverb: session.reverb?.getAmount() ?? state.reverb,
 	};
 }
 
@@ -159,7 +162,7 @@ async function handleMessage(message) {
 
 	switch (message.type) {
 		case "start":
-			await startAudio(message.streamId, tabId, message.sessionId);
+			await startSession(message.streamId, tabId, message.sessionId);
 			break;
 
 		case "stop":

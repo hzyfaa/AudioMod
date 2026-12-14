@@ -4,16 +4,9 @@ import { useState } from "react";
 interface EQSliderProps {
   label: string;
   onChange: (value: number) => void;
-  min?: number;
-  max?: number;
 }
 
-export function EQSlider({
-  label,
-  onChange,
-  min = -12,
-  max = 12,
-}: EQSliderProps) {
+export function EQSlider({ label, onChange }: EQSliderProps) {
   const [bandValue, setBandValue] = useState([0]);
 
   const handleChange = (v: number[]) => {
@@ -26,8 +19,8 @@ export function EQSlider({
       <Slider
         aria-label={`${label} equalizer gain`}
         orientation="vertical"
-        min={min}
-        max={max}
+        min={-12}
+        max={12}
         value={bandValue}
         onValueChange={handleChange}
         className="bg-neutral-700 rounded-full"
