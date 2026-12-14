@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { createAudioGraph, EQ_FREQUENCIES } from "../src/audio/audioGraph";
+import {
+  createAudioGraph,
+  DEFAULT_VOLUME,
+  EQ_FREQUENCIES,
+  MAX_VOLUME,
+} from "../src/audio/audioGraph";
 import {
   createEqualizer,
   EQ_FREQUENCIES as EXTENSION_EQ_FREQUENCIES,
 } from "../extension/equalizer.js";
 import { createReverb } from "../extension/reverb.js";
+import {
+  DEFAULT_VOLUME as EXTENSION_DEFAULT_VOLUME,
+  MAX_VOLUME as EXTENSION_MAX_VOLUME,
+} from "../extension/volume.js";
 import { MockAudioContext } from "./audioMock";
 
 function setup() {
@@ -13,40 +22,43 @@ function setup() {
     context as unknown as AudioContext,
     document.createElement("audio"),
   );
-  // Creation order: the boost, then the shared reverb's input, output, dry and wet.
-  const [boost, input, output, dry, wet] = context.gains;
-  return { context, graph, boost, input, output, dry, wet };
+  // Creation order: the volume, then the shared reverb's input, output, dry and wet.
+  const [volume, input, output, dry, wet] = context.gains;
+  return { context, graph, volume, input, output, dry, wet };
 }
 
 describe("audio effects", () => {
-  it("start dry, routes EQ through the shared reverb into the boost, and connects the output once", () => {
-    const { context, boost, input, output, dry, wet } = setup();
+  it("start dry, routes EQ through the shared reverb into the volume, and connects the output once", () => {
+    const { context, volume, input, output, dry, wet } = setup();
     expect(dry.gain.value).toBe(1);
     expect(wet.gain.value).toBe(0);
-    expect(boost.gain.value).toBe(1);
+    expect(volume.gain.value).toBe(1);
     expect(context.source.connect).toHaveBeenCalledWith(context.filters[0]);
     expect(context.filters[5].connect).toHaveBeenCalledExactlyOnceWith(input);
     expect(input.connect).toHaveBeenCalledWith(dry);
     expect(input.connect).toHaveBeenCalledWith(context.convolver);
     expect(context.convolver.connect).toHaveBeenCalledWith(wet);
-    expect(output.connect).toHaveBeenCalledExactlyOnceWith(boost);
-    expect(boost.connect).toHaveBeenCalledExactlyOnceWith(context.destination);
+    expect(output.connect).toHaveBeenCalledExactlyOnceWith(volume);
+    expect(volume.connect).toHaveBeenCalledExactlyOnceWith(context.destination);
   });
 
-  it("maps boost percentages accurately and caps gain at the original 3x maximum", () => {
-    const { graph, boost } = setup();
-    const gain = boost.gain;
+  it("uses the extension's volume: 0% is silent, 100% unchanged, 200% double", () => {
+    const { graph, volume } = setup();
+    expect(MAX_VOLUME).toBe(EXTENSION_MAX_VOLUME);
+    expect(DEFAULT_VOLUME).toBe(EXTENSION_DEFAULT_VOLUME);
+    const gain = volume.gain;
     for (const [input, expected] of [
-      [0, 1],
-      [100, 2],
-      [200, 3],
-      [300, 3],
-      [-1, 1],
+      [0, 0],
+      [100, 1],
+      [200, 2],
+      [300, 2],
+      [-1, 0],
     ]) {
-      graph.setVolumeBoost(input);
+      graph.setVolume(input);
       expect(gain.setTargetAtTime).toHaveBeenLastCalledWith(expected, 0, 0.015);
     }
-    graph.setVolumeBoost(NaN);
+    // The shared volume throws on invalid input; the website ignores it.
+    expect(() => graph.setVolume(NaN)).not.toThrow();
     expect(gain.setTargetAtTime).toHaveBeenCalledTimes(5);
   });
 

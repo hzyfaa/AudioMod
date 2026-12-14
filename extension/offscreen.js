@@ -1,6 +1,7 @@
 import { emptyAudioState } from "./emptyState.js";
 import { createEqualizer, EQ_FREQUENCIES } from "./equalizer.js";
 import { createReverb } from "./reverb.js";
+import { createVolume, DEFAULT_VOLUME } from "./volume.js";
 
 // One entry per captured tab. The key (tab ID) says whose session it is;
 // session.sessionId says which Start created it.
@@ -17,7 +18,7 @@ async function releaseSession(session) {
 	}
 
 	session.source?.disconnect();
-	session.gain?.disconnect();
+	session.volume?.disconnect();
 	session.equalizer?.disconnect();
 	session.reverb?.disconnect();
 
@@ -51,8 +52,7 @@ async function startSession(streamId, tabId, sessionId) {
 		stream: null,
 		context: null,
 		source: null,
-		gain: null,
-		volume: 100,
+		volume: null,
 		equalizer: null,
 		reverb: null,
 	};
@@ -73,16 +73,14 @@ async function startSession(streamId, tabId, sessionId) {
 		const context = new AudioContext();
 		session.context = context;
 		session.source = context.createMediaStreamSource(session.stream);
-		session.gain = context.createGain();
-		session.gain.gain.value = session.volume / 100;
-
 		session.equalizer = createEqualizer(context);
 		session.reverb = createReverb(context);
+		session.volume = createVolume(context);
 
 		session.source.connect(session.equalizer.input);
 		session.equalizer.output.connect(session.reverb.input);
-		session.reverb.output.connect(session.gain);
-		session.gain.connect(context.destination);
+		session.reverb.output.connect(session.volume.input);
+		session.volume.output.connect(context.destination);
 
 		await context.resume();
 
@@ -124,19 +122,6 @@ function activeSession(tabId, action) {
 	return session;
 }
 
-function setVolume(session, value) {
-	if (!Number.isFinite(value)) {
-		throw new Error("Volume must be a finite number.");
-	}
-
-	session.volume = Math.min(200, Math.max(0, value));
-
-	const { gain, context } = session;
-
-	gain.gain.cancelScheduledValues(context.currentTime);
-	gain.gain.setTargetAtTime(session.volume / 100, context.currentTime, 0.015);
-}
-
 // Report one tab's state. A tab without a session reports defaults,
 // never another tab's values.
 function describeSession(tabId) {
@@ -151,7 +136,7 @@ function describeSession(tabId) {
 		active: session.stream?.active ?? false,
 		tabId,
 		sessionId: session.sessionId,
-		volume: session.volume,
+		volume: session.volume?.getVolume() ?? state.volume,
 		eq: session.equalizer?.getGains() ?? state.eq,
 		reverb: session.reverb?.getAmount() ?? state.reverb,
 	};
@@ -170,7 +155,7 @@ async function handleMessage(message) {
 			break;
 
 		case "volume":
-			setVolume(activeSession(tabId, "changing volume"), message.volume);
+			activeSession(tabId, "changing volume").volume.setVolume(message.volume);
 			break;
 
 		case "eq":
@@ -187,7 +172,7 @@ async function handleMessage(message) {
 		case "reset": {
 			const session = activeSession(tabId, "resetting effects");
 
-			setVolume(session, 100);
+			session.volume.setVolume(DEFAULT_VOLUME);
 
 			EQ_FREQUENCIES.forEach((_, index) => {
 				session.equalizer.setBand(index, 0);

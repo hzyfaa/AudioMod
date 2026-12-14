@@ -71,6 +71,26 @@ afterEach(() => {
 });
 
 describe("offscreen audio host", () => {
+	it("reports the volume it plays at, and Reset returns it to 100%", async () => {
+		await send({
+			type: "start",
+			tabId: 1,
+			sessionId: "run-a",
+			streamId: "stream-a",
+		});
+		// gains: the shared reverb's input, output, dry and wet, then the volume.
+		const volume = MockAudioContext.instances[0].gains[4].gain;
+
+		const changed = await send({ type: "volume", tabId: 1, volume: 150 });
+		expect(changed.volume).toBe(150);
+		expect(volume.setTargetAtTime).toHaveBeenLastCalledWith(1.5, 0, 0.015);
+		expect((await send({ type: "status", tabId: 1 })).volume).toBe(150);
+
+		const reset = await send({ type: "reset", tabId: 1 });
+		expect(reset.volume).toBe(100);
+		expect(volume.setTargetAtTime).toHaveBeenLastCalledWith(1, 0, 0.015);
+	});
+
 	it("keeps tab A's capture running when tab B starts", async () => {
 		const a = await send({
 			type: "start",

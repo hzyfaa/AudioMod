@@ -1,6 +1,7 @@
 import { useRef, useState, useEffect, useCallback } from "react";
 import {
   createAudioGraph,
+  DEFAULT_VOLUME,
   EQ_FREQUENCIES,
   type AudioGraph,
 } from "@/audio/audioGraph";
@@ -23,7 +24,7 @@ export function useAudio() {
   const settingsRef = useRef({
     speed: 1,
     reverb: 0,
-    boost: 0,
+    volume: DEFAULT_VOLUME,
     eq: EQ_FREQUENCIES.map(() => 0),
   });
   const [audioFile, setAudioFile] = useState<string | null>(null);
@@ -75,7 +76,7 @@ export function useAudio() {
         graphRef.current = graph;
         const settings = settingsRef.current;
         graph.setReverb(settings.reverb);
-        graph.setVolumeBoost(settings.boost);
+        graph.setVolume(settings.volume);
         settings.eq.forEach((gain, index) => graph.setEQ(index, gain));
       }
       if (context.state === "suspended") await context.resume();
@@ -123,10 +124,10 @@ export function useAudio() {
     graphRef.current?.setReverb(value);
   }, []);
 
-  const updateVolumeBoost = useCallback((value: number) => {
+  const updateVolume = useCallback((value: number) => {
     if (!Number.isFinite(value)) return;
-    settingsRef.current.boost = value;
-    graphRef.current?.setVolumeBoost(value);
+    settingsRef.current.volume = value;
+    graphRef.current?.setVolume(value);
   }, []);
 
   const updateEQ = useCallback((index: number, gain: number) => {
@@ -208,7 +209,7 @@ export function useAudio() {
     seek,
     updateSpeed,
     updateReverb,
-    updateVolumeBoost,
+    updateVolume,
     updateEQ,
   };
 }

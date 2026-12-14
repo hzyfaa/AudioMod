@@ -7,7 +7,7 @@ Audio effects in two forms: a web player for local audio files, and a Chrome ext
 ## Features
 - Playback speed control
 - Reverb
-- Volume booster
+- Volume (0–200%, the same as the extension)
 - 6-band parametric equalizer
 
 ## Run locally

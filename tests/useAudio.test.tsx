@@ -73,15 +73,21 @@ describe("audio lifecycle", () => {
       controls.updateSpeed(0.8);
       controls.updateReverb(70);
       controls.updateEQ(0, 6);
+      controls.updateVolume(50);
     });
     await act(() => controls.togglePlayback());
     const context = MockAudioContext.instances[0];
+    // gains: volume, then the shared reverb's input, output, dry and wet.
+    expect(context.gains[0].gain.setTargetAtTime).toHaveBeenLastCalledWith(
+      0.5,
+      0,
+      0.015,
+    );
     expect(context.filters[0].gain.setTargetAtTime).toHaveBeenLastCalledWith(
       6,
       0,
       0.015,
     );
-    // gains: boost, then the shared reverb's input, output, dry and wet.
     const wet = context.gains[4];
     // 70% reverb on the equal-power blend.
     expect(wet.gain.setTargetAtTime).toHaveBeenLastCalledWith(
