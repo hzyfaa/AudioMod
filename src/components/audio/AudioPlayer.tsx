@@ -5,7 +5,7 @@ import { ProgressBar } from "@/components/controls/ProgressBar";
 import { ReverbSlider } from "@/components/controls/ReverbSlider";
 import { Button } from "@/components/ui/button";
 import { Play, Pause } from "lucide-react";
-import { VolumeBooster } from "@/components/controls/VolumeBooster";
+import { VolumeSlider } from "@/components/controls/VolumeSlider";
 import { Equalizer } from "@/components/controls/eq/Equalizer";
 
 export function AudioPlayer() {
@@ -22,7 +22,7 @@ export function AudioPlayer() {
     updateSpeed,
     seek,
     updateReverb,
-    updateVolumeBoost,
+    updateVolume,
     updateEQ,
   } = useAudio();
 
@@ -55,7 +55,7 @@ export function AudioPlayer() {
           />
           <SpeedSlider onChange={updateSpeed} />
           <ReverbSlider onChange={updateReverb} />
-          <VolumeBooster onChange={updateVolumeBoost} />
+          <VolumeSlider onChange={updateVolume} />
           <Equalizer onChange={updateEQ} />
         </>
       )}
