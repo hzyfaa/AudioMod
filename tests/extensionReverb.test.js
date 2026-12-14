@@ -138,3 +138,62 @@ describe("extension reverb", () => {
 		}
 	});
 });
+
+describe("extension reverb sound: a lush dark hall", () => {
+	// A real sample rate, so the impulse's times and frequencies mean what they say.
+	const rate = 48000;
+	const context = new MockAudioContext();
+	context.sampleRate = rate;
+	createReverb(context);
+	const impulse = context.convolver.buffer;
+
+	// Root-mean-square frequency over a time window: a simple brightness measure.
+	function brightnessHz(samples, from, to) {
+		let power = 0;
+		let slope = 0;
+		for (let i = Math.floor(from * rate); i < Math.floor(to * rate); i++) {
+			power += samples[i] ** 2;
+			slope += (samples[i] - samples[i - 1]) ** 2;
+		}
+		return (rate / (2 * Math.PI)) * Math.sqrt(slope / power);
+	}
+
+	it("waits about 20 ms before the reverb starts", () => {
+		for (const channel of [0, 1]) {
+			const samples = impulse.getChannelData(channel);
+			const first = samples.findIndex((sample) => sample !== 0);
+			expect(first / rate).toBeGreaterThanOrEqual(0.019);
+			expect(first / rate).toBeLessThanOrEqual(0.025);
+		}
+	});
+
+	it("rings for about 2.5 to 3.1 seconds", () => {
+		const samples = impulse.getChannelData(0);
+		// Schroeder's method: energy still to come, from each moment on.
+		const remaining = new Float64Array(samples.length);
+		let energy = 0;
+		for (let i = samples.length - 1; i >= 0; i--) {
+			energy += samples[i] ** 2;
+			remaining[i] = energy;
+		}
+		const timeAt = (db) =>
+			remaining.findIndex((value) => 10 * Math.log10(value / energy) <= db) /
+			rate;
+		// Reverb time from the fall from -5 to -35 dB, extended to 60 dB.
+		const reverbTime = 2 * (timeAt(-35) - timeAt(-5));
+
+		expect(reverbTime).toBeGreaterThanOrEqual(2.5);
+		expect(reverbTime).toBeLessThanOrEqual(3.1);
+	});
+
+	it("darkens as the tail fades", () => {
+		for (const channel of [0, 1]) {
+			const samples = impulse.getChannelData(channel);
+			const early = brightnessHz(samples, 0.05, 0.3);
+			const late = brightnessHz(samples, 1.0, 1.5);
+
+			expect(late).toBeLessThan(2000);
+			expect(late).toBeLessThan(early * 0.5);
+		}
+	});
+});

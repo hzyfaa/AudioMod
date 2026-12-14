@@ -1,14 +1,23 @@
+// The sound: a lush dark hall for slowed music. Measured at 48 kHz, it rings
+// about 2.75 s, starts 20 ms after the note, and darkens from about 4.7 kHz to
+// 1.8 kHz as it fades. Retune by ear; tests/extensionReverb.test.js checks the
+// agreed ranges.
 function createImpulse(context) {
 	const rate = context.sampleRate;
-	const duration = 3;
-	const decaySeconds = 1.6;
+	// Long enough for the tail to fall past -70 dB before the short fade-out.
+	const duration = 4;
+	// The noise envelope falls 60 dB in this time. The darkening filter removes
+	// energy as it goes, so the measured reverb time comes out shorter (2.75 s).
+	const decaySeconds = 3.3;
 	const length = Math.ceil(rate * duration);
 	const buffer = context.createBuffer(2, length, rate);
 
 	for (let channel = 0; channel < 2; channel++) {
 		const samples = buffer.getChannelData(channel);
 
-		const preDelay = 0.018 + channel * 0.0013;
+		// The dry note is heard first, so attacks stay clear. The channels differ
+		// slightly, which widens the stereo image.
+		const preDelay = 0.02 + channel * 0.0013;
 		const tailStart = preDelay + 0.012;
 
 		let seed = 1234567 + channel * 89123;
@@ -42,8 +51,9 @@ function createImpulse(context) {
 			}
 		});
 
+		// Low cut at 150 Hz keeps the long tail from turning bass muddy.
 		const highPassPole = Math.exp(
-			(-2 * Math.PI * Math.min(140, rate * 0.2)) / rate,
+			(-2 * Math.PI * Math.min(150, rate * 0.2)) / rate,
 		);
 
 		let previousInput = 0;
@@ -54,7 +64,8 @@ function createImpulse(context) {
 		for (let index = 0; index < length; index++) {
 			const time = Math.max(0, index / rate - preDelay);
 
-			const cutoff = Math.min(rate * 0.45, 1600 + 4400 * Math.exp(-time / 0.6));
+			// A low-pass that closes from 6 kHz toward 1.2 kHz: a darkening tail.
+			const cutoff = Math.min(rate * 0.45, 1200 + 4800 * Math.exp(-time / 0.5));
 			const coefficient = 1 - Math.exp((-2 * Math.PI * cutoff) / rate);
 			const sample = samples[index];
 
