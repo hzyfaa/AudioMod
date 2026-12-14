@@ -25,11 +25,8 @@ function readState() {
 	return controlMedia(sessionId, "read");
 }
 
-function setSpeed(value, playerId = readState().selectedPlayerId) {
-	return controlMedia(sessionId, "set", {
-		value,
-		playerId,
-	});
+function setSpeed(value) {
+	return controlMedia(sessionId, "set", { value });
 }
 
 beforeEach(() => {
@@ -68,59 +65,112 @@ describe("general media controller", () => {
 		expect(video.preservesPitch).toBe(true);
 	});
 
-	it("requires a choice between multiple paused players", () => {
+	it("applies the speed to every player in the tab, and Stop restores each", () => {
 		const first = createMedia("video");
 		const second = createMedia("audio");
-		const state = readState();
+		second.playbackRate = 0.9;
 
-		expect(state.speedAvailable).toBe(false);
-		expect(state.players).toHaveLength(2);
+		expect(readState()).toMatchObject({ speedAvailable: true, playerCount: 2 });
 
-		const playerId = state.players[1].id;
+		setSpeed(0.75);
 
-		controlMedia(sessionId, "select", { id: playerId });
-		setSpeed(0.75, playerId);
+		expect([first.playbackRate, second.playbackRate]).toEqual([0.75, 0.75]);
+		expect([first.preservesPitch, second.preservesPitch]).toEqual([false, false]);
 
-		expect(first.playbackRate).toBe(1.25);
-		expect(second.playbackRate).toBe(0.75);
+		controlMedia(sessionId, "restore");
+
+		expect([first.playbackRate, second.playbackRate]).toEqual([1.25, 0.9]);
+		expect([first.preservesPitch, second.preservesPitch]).toEqual([true, true]);
 	});
 
 	it("finds media in accessible frames and open shadow DOM", () => {
 		const iframe = document.createElement("iframe");
 		document.body.append(iframe);
-		createMedia("video", iframe.contentDocument.body);
+		const inFrame = createMedia("video", iframe.contentDocument.body);
 
 		const host = document.createElement("div");
 		document.body.append(host);
 
 		const shadow = host.attachShadow({ mode: "open" });
-		createMedia("audio", shadow);
+		const inShadow = createMedia("audio", shadow);
 
-		expect(readState().players).toHaveLength(2);
+		expect(readState().playerCount).toBe(2);
+
+		setSpeed(0.75);
+
+		expect([inFrame.playbackRate, inShadow.playbackRate]).toEqual([0.75, 0.75]);
 	});
 
-	it("rejects a stale command after a player is replaced", () => {
+	it("gives a player that appears later the tab speed, and restores a removed one", () => {
 		const previous = createMedia();
-		const previousId = readState().selectedPlayerId;
 
-		setSpeed(0.75, previousId);
+		setSpeed(0.75);
 		previous.remove();
 
+		// A new player starts loading: it gets the tab speed straight away.
 		const replacement = createMedia();
-		const state = readState();
+		replacement.dispatchEvent(new Event("loadstart"));
 
-		expect(state.selectedPlayerId).not.toBe(previousId);
+		expect(replacement.playbackRate).toBe(0.75);
+		expect(replacement.preservesPitch).toBe(false);
+
+		// The next read notices the old player left and gives it its settings back.
+		readState();
+
 		expect(previous.playbackRate).toBe(1.25);
+		expect(previous.preservesPitch).toBe(true);
 
-		expect(setSpeed(0.5, previousId).ok).toBe(false);
+		controlMedia(sessionId, "restore");
+
 		expect(replacement.playbackRate).toBe(1.25);
 	});
 
-	it("keeps the chosen speed and player when the same player loads a new video", () => {
-		const video = createMedia();
-		const playerId = readState().selectedPlayerId;
+	it("allows a speed before any player exists, and applies it when one starts", () => {
+		const state = setSpeed(0.75);
 
-		setSpeed(0.75, playerId);
+		expect(state).toMatchObject({ ok: true, speed: 0.75, playerCount: 0 });
+
+		const audio = createMedia("audio");
+		audio.dispatchEvent(new Event("play"));
+
+		expect(audio.playbackRate).toBe(0.75);
+	});
+
+	it("leaves live streams alone", () => {
+		const live = createMedia("video");
+		Object.defineProperty(live, "duration", { value: Infinity });
+		const normal = createMedia("audio");
+
+		const state = setSpeed(0.75);
+
+		expect(state.playerCount).toBe(1);
+		expect(live.playbackRate).toBe(1.25);
+		expect(normal.playbackRate).toBe(0.75);
+	});
+
+	it("leaves a site speed alone on Reset if AudioMod never changed it", () => {
+		const video = createMedia();
+
+		controlMedia(sessionId, "reset");
+
+		expect(video.playbackRate).toBe(1.25);
+		expect(video.preservesPitch).toBe(true);
+	});
+
+	it("stops following new players after Stop", () => {
+		setSpeed(0.75);
+		controlMedia(sessionId, "restore");
+
+		const later = createMedia();
+		later.dispatchEvent(new Event("loadstart"));
+
+		expect(later.playbackRate).toBe(1.25);
+	});
+
+	it("keeps the chosen speed when the same player loads a new video", () => {
+		const video = createMedia();
+
+		setSpeed(0.75);
 
 		// What YouTube does for the next video: same element, new source,
 		// and the site puts the speed back to 1.
@@ -135,7 +185,6 @@ describe("general media controller", () => {
 		// Opening the popup reads the page; that must not undo the speed.
 		const state = readState();
 
-		expect(state.selectedPlayerId).toBe(playerId);
 		expect(state.speed).toBe(0.75);
 		expect(video.playbackRate).toBe(0.75);
 

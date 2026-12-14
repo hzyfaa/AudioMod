@@ -15,6 +15,7 @@ let streams;
 let badges;
 let mediaCalls;
 let runCount;
+let scriptCalls; // every injection, in order: "page:<tab>" or "<action>:<tab>"
 
 function fakeStream(streamId) {
 	const track = {
@@ -83,6 +84,7 @@ beforeEach(async () => {
 	badges = new Map();
 	mediaCalls = [];
 	runCount = 0;
+	scriptCalls = [];
 
 	vi.stubGlobal("AudioContext", StreamAudioContext);
 
@@ -139,24 +141,25 @@ beforeEach(async () => {
 
 		// Stands in for controlMedia running inside each tab.
 		scripting: {
-			executeScript: vi.fn(async ({ target, args: [sessionId, action] }) => {
+			executeScript: vi.fn(async ({ target, world, args }) => {
+				// The page-world helper that finds off-page players.
+				if (world === "MAIN") {
+					scriptCalls.push(`page:${target.tabId}`);
+					return [{ result: 0 }];
+				}
+
+				const [sessionId, action] = args;
+				scriptCalls.push(`${action}:${target.tabId}`);
 				mediaCalls.push({ tabId: target.tabId, sessionId, action });
 
 				return [
 					{
 						result: {
 							ok: true,
-							players: [
-								{
-									id: `tab${target.tabId}-1`,
-									label: "Video 1",
-									supported: true,
-								},
-							],
-							selectedPlayerId: null,
+							playerCount: 1,
 							speed: 1,
-							speedAvailable: false,
-							speedMessage: "Choose which player to control.",
+							speedAvailable: true,
+							speedMessage: "Speed applies to every player on this tab.",
 						},
 					},
 				];
@@ -217,7 +220,8 @@ describe("background with per-tab sessions", () => {
 		expect(c.capturedTabId).toBe(null);
 		expect(c.capturedTabTitle).toBe(null);
 		expect(c.volume).toBe(100);
-		expect(c.players).toEqual([]);
+		expect(c.playerCount).toBe(0);
+		expect(c.speedAvailable).toBe(false);
 		expect(mediaCalls).toHaveLength(callsBefore);
 	});
 
@@ -240,6 +244,56 @@ describe("background with per-tab sessions", () => {
 		expect(badges.get(2)).toBe("");
 		expect(badges.get(1)).toBe("ON");
 		expect(chrome.offscreen.closeDocument).not.toHaveBeenCalled();
+	});
+
+	it("rapid overlapping clicks on two tabs end in each tab's last command", async () => {
+		// Fire 40 commands without waiting, like fast clicking and slider
+		// dragging in two popups. A fixed seed keeps the order repeatable.
+		let seed = 7;
+		const random = (n) => {
+			seed = (seed * 1103515245 + 12345) % 2147483648;
+			return Math.floor(seed / 65536) % n;
+		};
+
+		const types = ["start", "stop", "volume", "reverb", "speed", "status"];
+		const lastStartOrStop = new Map();
+		const replies = [];
+
+		for (let i = 0; i < 40; i++) {
+			const tabId = 1 + random(2);
+			const type = types[random(types.length)];
+
+			if (type === "start" || type === "stop") {
+				lastStartOrStop.set(tabId, type);
+			}
+
+			replies.push(
+				popup(type, tabId, { volume: 150, value: type === "speed" ? 0.8 : 40 }),
+			);
+		}
+
+		const results = await Promise.all(replies);
+
+		// Every command got an answer; failures are only "not running" ones.
+		for (const result of results) {
+			expect(result).toBeDefined();
+			if (!result.ok) expect(result.error).toMatch(/^Start audio processing/);
+		}
+
+		for (const tabId of [1, 2]) {
+			const expected = lastStartOrStop.get(tabId) === "start";
+			const live = streams.filter(
+				(stream) => stream.streamId === `stream-${tabId}` && stream.active,
+			);
+
+			expect((await popup("status", tabId)).active).toBe(expected);
+			expect(live).toHaveLength(expected ? 1 : 0);
+			expect(badges.get(tabId) ?? "").toBe(expected ? "ON" : "");
+		}
+
+		expect(hasDocument).toBe(
+			[1, 2].some((tabId) => lastStartOrStop.get(tabId) === "start"),
+		);
 	});
 
 	it("closes the shared host when the last tab stops", async () => {
@@ -307,6 +361,20 @@ describe("background with per-tab sessions", () => {
 		expect(streamFor(1).active).toBe(true);
 		expect(chrome.offscreen.createDocument).toHaveBeenCalledTimes(1);
 		expect(chrome.offscreen.closeDocument).not.toHaveBeenCalled();
+	});
+
+	it("lets the page helper run before player commands, but not before restore", async () => {
+		await popup("start", 1);
+		scriptCalls.length = 0;
+
+		await popup("status", 1);
+
+		expect(scriptCalls).toEqual(["page:1", "read:1"]);
+
+		scriptCalls.length = 0;
+		await popup("stop", 1);
+
+		expect(scriptCalls).toEqual(["restore:1"]);
 	});
 
 	it("B's capture ending restores B and leaves A running", async () => {

@@ -12,9 +12,6 @@ const reverbSlider = document.querySelector("#reverb");
 const reverbValue = document.querySelector("#reverb-value");
 const resetButton = document.querySelector("#reset");
 
-const playerSelect = document.querySelector("#player");
-const refreshPlayersButton = document.querySelector("#refresh-players");
-
 const speedSlider = document.querySelector("#speed");
 const speedValue = document.querySelector("#speed-value");
 const speedNote = document.querySelector("#speed-note");
@@ -22,8 +19,6 @@ const speedNote = document.querySelector("#speed-note");
 // The tab this popup was opened on. Read once, then sent with every request.
 let tabId = null;
 let speedAvailable = false;
-let selectedPlayerId = null;
-let hasPlayers = false;
 let active = false;
 let busy = true;
 
@@ -79,8 +74,6 @@ function updateControls() {
 	reverbSlider.disabled = busy || !active;
 	equalizerControls.disabled = busy || !active;
 
-	playerSelect.disabled = busy || !active || !hasPlayers;
-	refreshPlayersButton.disabled = busy || !active;
 	speedSlider.disabled = busy || !active || !speedAvailable;
 }
 
@@ -105,31 +98,10 @@ function render(state) {
 	reverbValue.value = `${state.reverb}%`;
 
 	speedAvailable = state.speedAvailable;
-	selectedPlayerId = state.selectedPlayerId;
-	hasPlayers = state.players.some((player) => player.supported);
 
 	speedSlider.value = String(state.speed);
 	speedValue.value = `${state.speed.toFixed(2)}×`;
 	speedNote.textContent = state.speedMessage;
-
-	const placeholder = document.createElement("option");
-	placeholder.value = "";
-	placeholder.textContent = "Choose a player";
-	placeholder.disabled = true;
-
-	playerSelect.replaceChildren(placeholder);
-
-	for (const player of state.players) {
-		const option = document.createElement("option");
-
-		option.value = player.id;
-		option.textContent = player.label;
-		option.disabled = !player.supported;
-
-		playerSelect.append(option);
-	}
-
-	playerSelect.value = selectedPlayerId ?? "";
 
 	statusText.textContent = active
 		? `Processing this tab: ${state.capturedTabTitle ?? "Untitled"}`
@@ -214,25 +186,12 @@ resetButton.addEventListener("click", () => {
 	void runCommand("reset");
 });
 
-playerSelect.addEventListener("change", () => {
-	void runCommand("player", {
-		id: playerSelect.value,
-	});
-});
-
-refreshPlayersButton.addEventListener("click", () => {
-	void runCommand("status");
-});
-
 speedSlider.addEventListener("input", () => {
 	speedValue.value = `${Number(speedSlider.value).toFixed(2)}×`;
 });
 
 speedSlider.addEventListener("change", () => {
-	void runCommand("speed", {
-		value: Number(speedSlider.value),
-		playerId: selectedPlayerId,
-	});
+	void runCommand("speed", { value: Number(speedSlider.value) });
 });
 
 // Refresh only when this popup's own tab's session ends.

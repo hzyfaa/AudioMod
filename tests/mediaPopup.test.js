@@ -16,14 +16,10 @@ beforeEach(async () => {
 		volume: 100,
 		reverb: 0,
 		eq: [0, 0, 0, 0, 0, 0],
-		players: [
-			{ id: "first", label: "Video 1", supported: true },
-			{ id: "second", label: "Audio 2", supported: true },
-		],
-		selectedPlayerId: null,
-		speedAvailable: false,
-		speed: 1,
-		speedMessage: "Choose which player to control.",
+		playerCount: 2,
+		speedAvailable: true,
+		speed: 1.25,
+		speedMessage: "Speed applies to every player on this tab.",
 		capturedTabId: TAB_ID,
 		capturedTabTitle: "This tab's video",
 	};
@@ -34,15 +30,6 @@ beforeEach(async () => {
 	).body.innerHTML;
 
 	request = vi.fn(async (message) => {
-		if (message.type === "player") {
-			state = {
-				...state,
-				selectedPlayerId: message.id,
-				speedAvailable: true,
-				speed: 1.25,
-			};
-		}
-
 		if (message.type === "speed") {
 			state = {
 				...state,
@@ -68,7 +55,7 @@ beforeEach(async () => {
 	await import("../extension/popup.js");
 
 	await waitFor(() => {
-		expect(document.querySelector("#player").disabled).toBe(false);
+		expect(document.querySelector("#speed").disabled).toBe(false);
 	});
 });
 
@@ -91,20 +78,11 @@ describe("popup playback controls", () => {
 		});
 	});
 
-	it("sends the selected player ID with speed changes", async () => {
-		const player = document.querySelector("#player");
+	it("has no player picker, and sends speed changes for its own tab", async () => {
 		const slider = document.querySelector("#speed");
 
-		expect(slider.disabled).toBe(true);
-
-		fireEvent.change(player, {
-			target: { value: "second" },
-		});
-
-		await waitFor(() => {
-			expect(slider.disabled).toBe(false);
-		});
-
+		expect(document.querySelector("#player")).toBeNull();
+		expect(document.querySelector("#refresh-players")).toBeNull();
 		expect(slider.value).toBe("1.25");
 
 		fireEvent.input(slider, {
@@ -121,21 +99,12 @@ describe("popup playback controls", () => {
 				type: "speed",
 				tabId: TAB_ID,
 				value: 0.75,
-				playerId: "second",
 			});
 		});
 	});
 
 	it("refreshes the displayed speed after a rejected command", async () => {
-		fireEvent.change(document.querySelector("#player"), {
-			target: { value: "first" },
-		});
-
 		const slider = document.querySelector("#speed");
-
-		await waitFor(() => {
-			expect(slider.disabled).toBe(false);
-		});
 
 		request.mockRejectedValueOnce(new Error("Player was replaced"));
 
@@ -164,7 +133,9 @@ describe("popup playback controls", () => {
 			capturedTabTitle: "Other tab's video",
 		};
 
-		fireEvent.click(document.querySelector("#refresh-players"));
+		// Its own tab's "ended" notice makes the popup ask for status again.
+		const onMessage = chrome.runtime.onMessage.addListener.mock.calls[0][0];
+		onMessage({ target: "background", type: "ended", tabId: TAB_ID });
 
 		const start = document.querySelector("#start");
 
@@ -175,7 +146,7 @@ describe("popup playback controls", () => {
 		expect(start.textContent).toBe("Start on this tab");
 		expect(document.querySelector("#volume").disabled).toBe(true);
 		expect(document.querySelector("#stop").disabled).toBe(true);
-		expect(document.querySelector("#player").options).toHaveLength(1);
+		expect(document.querySelector("#speed").disabled).toBe(true);
 		expect(document.querySelector("#status").textContent).toBe(
 			"Ready. Start on a tab that is playing audio.",
 		);

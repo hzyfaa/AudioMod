@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<title>AudioMod edge-case test page</title>
+		<style>
+			body {
+				font-family: system-ui, sans-serif;
+				max-width: 44rem;
+				margin: 2rem auto;
+				padding: 0 1rem;
+				line-height: 1.5;
+			}
+
+			iframe {
+				width: 100%;
+				height: 5rem;
+			}
+		</style>
+	</head>
+	<body>
+		<h1>AudioMod edge-case test page</h1>
+
+		<p>
+			Players AudioMod can't control, next to one it can. Open from
+			<code>http://localhost:5173/test-pages/edge-cases.html</code>; the frame
+			below loads from <code>127.0.0.1</code>, a different origin, so the page
+			can't look inside it.
+		</p>
+
+		<h2>1. Normal player</h2>
+		<audio id="normal" controls loop></audio>
+
+		<h2>2. Live stream player (no fixed length)</h2>
+		<audio id="live" controls></audio>
+
+		<h2>3. Player inside a frame from another origin</h2>
+		<iframe id="frame" title="Embedded player from another origin"></iframe>
+
+		<script type="module">
+			// A 10-second 330 Hz tone for the normal player.
+			const rate = 22050;
+			const samples = rate * 10;
+			const buffer = new ArrayBuffer(44 + samples * 2);
+			const view = new DataView(buffer);
+			const text = (offset, value) => {
+				for (let i = 0; i < value.length; i++) {
+					view.setUint8(offset + i, value.charCodeAt(i));
+				}
+			};
+			text(0, "RIFF");
+			view.setUint32(4, 36 + samples * 2, true);
+			text(8, "WAVE");
+			text(12, "fmt ");
+			view.setUint32(16, 16, true);
+			view.setUint16(20, 1, true);
+			view.setUint16(22, 1, true);
+			view.setUint32(24, rate, true);
+			view.setUint32(28, rate * 2, true);
+			view.setUint16(32, 2, true);
+			view.setUint16(34, 16, true);
+			text(36, "data");
+			view.setUint32(40, samples * 2, true);
+			for (let i = 0; i < samples; i++) {
+				const sample = Math.sin((2 * Math.PI * 330 * i) / rate) * 0.2;
+				view.setInt16(44 + i * 2, Math.round(sample * 32767), true);
+			}
+			document.querySelector("#normal").src = URL.createObjectURL(
+				new Blob([buffer], { type: "audio/wav" }),
+			);
+
+			// A live stream: a generated tone delivered as a MediaStream, which has
+			// no fixed length and can't change speed.
+			const context = new AudioContext();
+			const oscillator = context.createOscillator();
+			const destination = context.createMediaStreamDestination();
+			oscillator.frequency.value = 220;
+			oscillator.connect(destination);
+			oscillator.start();
+			document.querySelector("#live").srcObject = destination.stream;
+
+			// The same dev server under a different host name is a different origin.
+			const frameUrl = new URL("/test-pages/frame-player.html", location.href);
+			frameUrl.hostname = location.hostname === "127.0.0.1" ? "localhost" : "127.0.0.1";
+			document.querySelector("#frame").src = frameUrl.href;
+		</script>
+	</body>
+</html>

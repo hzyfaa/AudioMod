@@ -1,6 +1,11 @@
 import { EQ_FREQUENCIES } from "./equalizer.js";
 import { controlMedia } from "./mediaController.js";
 import { emptyMediaState } from "./mediaState.js";
+import { watchDetachedMedia } from "./pageMediaFinder.js";
+
+// How long the first injection of the page helper waits for a playing site to
+// touch an off-page player, so the first speed command already includes it.
+const FINDER_WAIT_MS = 300;
 
 let pending = Promise.resolve();
 
@@ -53,6 +58,16 @@ function requireTabId(message) {
 	return message.tabId;
 }
 
+// A command for one tab's running session. With no audio host open, no tab
+// is running, so answer the way the host would instead of "did not respond".
+async function sendToSession(type, extra, action) {
+	if (!(await chrome.offscreen.hasDocument())) {
+		throw new Error(`Start audio processing before ${action}.`);
+	}
+
+	return sendToAudio(type, extra);
+}
+
 // One tab's audio state. A tab without a session gets defaults.
 async function getAudioState(tabId) {
 	if (!(await chrome.offscreen.hasDocument())) {
@@ -71,7 +86,7 @@ async function getAudioState(tabId) {
 	return sendToAudio("status", { tabId });
 }
 
-// Everything the popup shows for one tab: audio settings plus its players.
+// Everything the popup shows for one tab: audio settings plus its speed.
 async function getState(tabId) {
 	const audio = await getAudioState(tabId);
 
@@ -103,6 +118,21 @@ async function getState(tabId) {
 async function runMediaCommand(tabId, sessionId, action, payload = {}) {
 	if (!Number.isInteger(tabId) || !sessionId) {
 		throw new Error("Stop and restart AudioMod to enable speed control.");
+	}
+
+	// Let the controller see players the site never added to the page.
+	// Restoring doesn't need it: saved players are already remembered.
+	if (action !== "restore") {
+		try {
+			await chrome.scripting.executeScript({
+				target: { tabId },
+				world: "MAIN",
+				func: watchDetachedMedia,
+				args: [FINDER_WAIT_MS],
+			});
+		} catch (error) {
+			console.warn("AudioMod could not watch for off-page players:", error);
+		}
 	}
 
 	const results = await chrome.scripting.executeScript({
@@ -246,39 +276,32 @@ async function handleCommand(message) {
 			break;
 
 		case "volume":
-			return sendToAudio("volume", {
-				tabId,
-				volume: message.volume,
-			});
+			return sendToSession(
+				"volume",
+				{ tabId, volume: message.volume },
+				"changing volume",
+			);
 
 		case "eq":
-			return sendToAudio("eq", {
-				tabId,
-				index: message.index,
-				value: message.value,
-			});
+			return sendToSession(
+				"eq",
+				{ tabId, index: message.index, value: message.value },
+				"changing the equalizer",
+			);
 
 		case "reverb":
-			return sendToAudio("reverb", {
-				tabId,
-				value: message.value,
-			});
+			return sendToSession(
+				"reverb",
+				{ tabId, value: message.value },
+				"changing reverb",
+			);
 
 		case "speed":
-			await commandPlayer(tabId, "set", {
-				value: message.value,
-				playerId: message.playerId,
-			});
-			break;
-
-		case "player":
-			await commandPlayer(tabId, "select", {
-				id: message.id,
-			});
+			await commandPlayer(tabId, "set", { value: message.value });
 			break;
 
 		case "reset":
-			await sendToAudio("reset", { tabId });
+			await sendToSession("reset", { tabId }, "resetting effects");
 
 			try {
 				await commandPlayer(tabId, "reset");
