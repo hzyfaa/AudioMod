@@ -4,7 +4,7 @@
 	"version": "0.1.0",
 	"description": "Apply audio effects to a browser tab.",
 	"minimum_chrome_version": "116",
-	"permissions": ["activeTab", "tabCapture", "offscreen"],
+	"permissions": ["activeTab", "tabCapture", "offscreen", "scripting"],
 	"action": {
 		"default_title": "Open AudioMod",
 		"default_popup": "popup.html"

@@ -1,4 +1,5 @@
 import { EQ_FREQUENCIES } from "./equalizer.js";
+import { emptyMediaState } from "./mediaState.js";
 
 const startButton = document.querySelector("#start");
 const stopButton = document.querySelector("#stop");
@@ -9,7 +10,15 @@ const equalizerControls = document.querySelector("#equalizer");
 const bandsContainer = document.querySelector("#eq-bands");
 const reverbSlider = document.querySelector("#reverb");
 const reverbValue = document.querySelector("#reverb-value");
+const resetButton = document.querySelector("#reset");
 
+const speedSlider = document.querySelector("#speed");
+const speedValue = document.querySelector("#speed-value");
+const speedNote = document.querySelector("#speed-note");
+
+// The tab this popup was opened on. Read once, then sent with every request.
+let tabId = null;
+let speedAvailable = false;
 let active = false;
 let busy = true;
 
@@ -59,23 +68,48 @@ const bandControls = EQ_FREQUENCIES.map((frequency, index) => {
 function updateControls() {
 	startButton.disabled = busy || active;
 	stopButton.disabled = busy || !active;
+	resetButton.disabled = busy || !active;
+
 	volumeSlider.disabled = busy || !active;
-	equalizerControls.disabled = busy || !active;
 	reverbSlider.disabled = busy || !active;
+	equalizerControls.disabled = busy || !active;
+
+	speedSlider.disabled = busy || !active || !speedAvailable;
 }
 
 function render(state) {
-	active = state.active;
+	// Only trust a state that is about this popup's own tab.
+	active = state.active === true && state.capturedTabId === tabId;
+
+	if (!active) {
+		state = {
+			...state,
+			...emptyMediaState(),
+			volume: 100,
+			reverb: 0,
+			eq: EQ_FREQUENCIES.map(() => 0),
+		};
+	}
+
 	volumeSlider.value = String(state.volume);
 	volumeValue.value = `${state.volume}%`;
+
 	reverbSlider.value = String(state.reverb);
 	reverbValue.value = `${state.reverb}%`;
 
+	speedAvailable = state.speedAvailable;
+
+	speedSlider.value = String(state.speed);
+	speedValue.value = `${state.speed.toFixed(2)}×`;
+	speedNote.textContent = state.speedMessage;
+
 	statusText.textContent = active
-		? "Processing audio from one tab."
+		? `Processing this tab: ${state.capturedTabTitle ?? "Untitled"}`
 		: "Ready. Start on a tab that is playing audio.";
 
-	updateControls();
+	if (state.warning) {
+		statusText.textContent = state.warning;
+	}
 
 	bandControls.forEach(({ slider, output }, index) => {
 		const value = state.eq[index];
@@ -84,15 +118,17 @@ function render(state) {
 		output.value = formatGain(value);
 		slider.setAttribute("aria-valuetext", formatGain(value));
 	});
+
+	updateControls();
 }
 
 async function request(type, extra = {}) {
 	const response = await chrome.runtime.sendMessage({
 		target: "background",
 		type,
+		tabId,
 		...extra,
 	});
-
 	if (!response?.ok) {
 		throw new Error(response?.error ?? "AudioMod did not respond.");
 	}
@@ -107,6 +143,12 @@ async function runCommand(type, extra = {}) {
 	try {
 		render(await request(type, extra));
 	} catch (error) {
+		try {
+			render(await request("status"));
+		} catch {
+			// Keep the last known state if refreshing also fails.
+		}
+
 		statusText.textContent = error.message;
 	} finally {
 		busy = false;
@@ -140,11 +182,48 @@ reverbSlider.addEventListener("input", () => {
 	});
 });
 
-// refresh if the captured tab closes while the popup is open
+resetButton.addEventListener("click", () => {
+	void runCommand("reset");
+});
+
+speedSlider.addEventListener("input", () => {
+	speedValue.value = `${Number(speedSlider.value).toFixed(2)}×`;
+});
+
+speedSlider.addEventListener("change", () => {
+	void runCommand("speed", { value: Number(speedSlider.value) });
+});
+
+// Refresh only when this popup's own tab's session ends.
 chrome.runtime.onMessage.addListener((message) => {
-	if (message.target === "background" && message.type === "ended") {
+	if (
+		message.target === "background" &&
+		message.type === "ended" &&
+		message.tabId === tabId
+	) {
 		void runCommand("status");
 	}
 });
 
-void runCommand("status");
+async function init() {
+	try {
+		const [tab] = await chrome.tabs.query({
+			active: true,
+			currentWindow: true,
+		});
+
+		if (!Number.isInteger(tab?.id)) {
+			throw new Error("AudioMod cannot find the tab for this popup.");
+		}
+
+		tabId = tab.id;
+	} catch (error) {
+		// Every control stays disabled because busy is still true.
+		statusText.textContent = error.message;
+		return;
+	}
+
+	await runCommand("status");
+}
+
+void init();

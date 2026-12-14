@@ -11,6 +11,29 @@
 
 		<button id="start" type="button" disabled>Start on this tab</button>
 		<button id="stop" type="button" disabled>Stop processing</button>
+		<button id="reset" type="button" disabled>Reset effects</button>
+
+		<fieldset>
+			<legend>Playback speed</legend>
+
+			<p>
+				<label for="speed">Speed</label>
+				<output id="speed-value" for="speed">1.00×</output>
+			</p>
+
+			<input
+				id="speed"
+				type="range"
+				min="0.5"
+				max="2"
+				step="0.05"
+				value="1"
+				disabled
+				aria-describedby="speed-note"
+			/>
+
+			<p id="speed-note" role="status"></p>
+		</fieldset>
 
 		<p>
 			<label for="volume">Volume</label>
@@ -26,6 +49,7 @@
 			value="100"
 			disabled
 		/>
+
 		<p>
 			<label for="reverb">Reverb strength</label>
 			<output id="reverb-value" for="reverb">0%</output>
@@ -40,6 +64,7 @@
 			value="0"
 			disabled
 		/>
+
 		<fieldset id="equalizer" disabled>
 			<legend>Equalizer</legend>
 			<div id="eq-bands"></div>

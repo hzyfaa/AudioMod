@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<title>AudioMod media test page</title>
+		<style>
+			body {
+				font-family: system-ui, sans-serif;
+				max-width: 44rem;
+				margin: 2rem auto;
+				padding: 0 1rem;
+				line-height: 1.5;
+			}
+
+			section {
+				border: 1px solid #ccc;
+				border-radius: 8px;
+				padding: 0.5rem 1rem 1rem;
+				margin: 1rem 0;
+			}
+
+			output {
+				font-family: ui-monospace, monospace;
+			}
+		</style>
+	</head>
+	<body>
+		<h1>AudioMod media test page</h1>
+
+		<p>
+			A repeatable page for checking AudioMod outside YouTube. Both players
+			play short melodies generated in this page: no files, no network. This
+			page is for development only; it is not part of the extension or the
+			website build.
+		</p>
+
+		<section>
+			<h2>Player A: &lt;video&gt;, major arpeggio</h2>
+			<div id="slot-a"></div>
+			<p>
+				<button id="next-a" type="button">Load next track (same element)</button>
+				<button id="replace-a" type="button">Replace this player</button>
+			</p>
+			<p>
+				Speed <output id="rate-a"></output> · Keeps pitch
+				<output id="pitch-a"></output> · Track <output id="track-a"></output>
+			</p>
+		</section>
+
+		<section>
+			<h2>Player B: &lt;audio&gt;, minor arpeggio</h2>
+			<div id="slot-b"></div>
+			<p>
+				<button id="next-b" type="button">Load next track (same element)</button>
+				<button id="replace-b" type="button">Replace this player</button>
+			</p>
+			<p>
+				Speed <output id="rate-b"></output> · Keeps pitch
+				<output id="pitch-b"></output> · Track <output id="track-b"></output>
+			</p>
+		</section>
+
+		<script type="module">
+			const SAMPLE_RATE = 22050;
+
+			// Build a mono 16-bit WAV of a repeating note pattern and return a blob URL.
+			function melodyUrl(frequencies, noteSeconds = 0.3, repeats = 8) {
+				const samplesPerNote = Math.round(SAMPLE_RATE * noteSeconds);
+				const total = samplesPerNote * frequencies.length * repeats;
+				const buffer = new ArrayBuffer(44 + total * 2);
+				const view = new DataView(buffer);
+
+				const text = (offset, value) => {
+					for (let i = 0; i < value.length; i++) {
+						view.setUint8(offset + i, value.charCodeAt(i));
+					}
+				};
+
+				text(0, "RIFF");
+				view.setUint32(4, 36 + total * 2, true);
+				text(8, "WAVE");
+				text(12, "fmt ");
+				view.setUint32(16, 16, true);
+				view.setUint16(20, 1, true); // PCM
+				view.setUint16(22, 1, true); // mono
+				view.setUint32(24, SAMPLE_RATE, true);
+				view.setUint32(28, SAMPLE_RATE * 2, true);
+				view.setUint16(32, 2, true);
+				view.setUint16(34, 16, true);
+				text(36, "data");
+				view.setUint32(40, total * 2, true);
+
+				for (let i = 0; i < total; i++) {
+					const frequency =
+						frequencies[Math.floor(i / samplesPerNote) % frequencies.length];
+					const t = (i % samplesPerNote) / SAMPLE_RATE;
+					const envelope = Math.min(1, t * 50) * Math.max(0, 1 - t / noteSeconds);
+					const sample =
+						Math.sin((2 * Math.PI * frequency * i) / SAMPLE_RATE) * envelope * 0.3;
+
+					view.setInt16(44 + i * 2, Math.round(sample * 32767), true);
+				}
+
+				return URL.createObjectURL(new Blob([buffer], { type: "audio/wav" }));
+			}
+
+			// Two tracks per player: ascending, then descending.
+			const players = {
+				a: {
+					tag: "video",
+					tracks: [
+						melodyUrl([261.63, 329.63, 392.0, 523.25]),
+						melodyUrl([523.25, 392.0, 329.63, 261.63]),
+					],
+				},
+				b: {
+					tag: "audio",
+					tracks: [
+						melodyUrl([220.0, 261.63, 329.63, 440.0]),
+						melodyUrl([440.0, 329.63, 261.63, 220.0]),
+					],
+				},
+			};
+
+			function createElement(name) {
+				const player = players[name];
+				const element = document.createElement(player.tag);
+
+				element.id = `player-${name}`;
+				element.controls = true;
+				element.loop = true;
+				element.src = player.tracks[0];
+				element.dataset.track = "1";
+
+				if (player.tag === "video") {
+					element.width = 320;
+					element.height = 60;
+				}
+
+				return element;
+			}
+
+			for (const name of Object.keys(players)) {
+				document.querySelector(`#slot-${name}`).append(createElement(name));
+
+				// Same element, new source: like YouTube's next video. Loading a new
+				// source resets playbackRate to the default, as browsers do.
+				document.querySelector(`#next-${name}`).addEventListener("click", () => {
+					const element = document.querySelector(`#player-${name}`);
+					const next = element.dataset.track === "1" ? 2 : 1;
+
+					element.src = players[name].tracks[next - 1];
+					element.dataset.track = String(next);
+					void element.play();
+				});
+
+				// A brand-new element: AudioMod should treat it as a different player.
+				document.querySelector(`#replace-${name}`).addEventListener("click", () => {
+					const old = document.querySelector(`#player-${name}`);
+					const replacement = createElement(name);
+
+					old.pause();
+					old.replaceWith(replacement);
+					void replacement.play();
+				});
+			}
+
+			// Live readout, so checks need no DevTools.
+			setInterval(() => {
+				for (const name of Object.keys(players)) {
+					const element = document.querySelector(`#player-${name}`);
+
+					document.querySelector(`#rate-${name}`).value =
+						`${element.playbackRate.toFixed(2)}×`;
+					document.querySelector(`#pitch-${name}`).value = String(
+						element.preservesPitch,
+					);
+					document.querySelector(`#track-${name}`).value =
+						`${element.dataset.track} (${element.paused ? "paused" : "playing"})`;
+				}
+			}, 250);
+		</script>
+	</body>
+</html>
