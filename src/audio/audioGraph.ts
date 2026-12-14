@@ -1,7 +1,9 @@
-// Shared with the extension so both surfaces have the same reverb.
+// Shared with the extension so both surfaces have the same equalizer and reverb.
+import { createEqualizer, EQ_FREQUENCIES } from "../../extension/equalizer.js";
 import { createReverb } from "../../extension/reverb.js";
 
-export const EQ_FREQUENCIES = [60, 150, 400, 1000, 2400, 15000] as const;
+// The website's sliders and settings use the extension's list of bands.
+export { EQ_FREQUENCIES };
 export const MAX_VOLUME_BOOST = 200;
 
 function clamp(value: number, min: number, max: number) {
@@ -14,25 +16,14 @@ export function createAudioGraph(
   audio: HTMLAudioElement,
 ) {
   const boost = context.createGain();
-  const filters = EQ_FREQUENCIES.map((frequency) => {
-    const filter = context.createBiquadFilter();
-    filter.type = "peaking";
-    filter.frequency.value = Math.min(frequency, context.sampleRate / 2);
-    filter.Q.value = 1;
-    filter.gain.value = 0;
-    return filter;
-  });
+  const equalizer = createEqualizer(context);
   // Builds its impulse once here, not on every upload.
   const reverb = createReverb(context);
   boost.gain.value = 1;
 
   const source = context.createMediaElementSource(audio);
-  let previous: AudioNode = source;
-  for (const filter of filters) {
-    previous.connect(filter);
-    previous = filter;
-  }
-  previous.connect(reverb.input);
+  source.connect(equalizer.input);
+  equalizer.output.connect(reverb.input);
   reverb.output.connect(boost);
   boost.connect(context.destination);
 
@@ -42,9 +33,9 @@ export function createAudioGraph(
     parameter.setTargetAtTime(value, context.currentTime, 0.015);
   };
 
+  // The shared effects throw on invalid input; the website ignores it.
   return {
     setReverb(value: number) {
-      // The shared reverb throws on invalid input; the website ignores it.
       if (!Number.isFinite(value)) return;
       reverb.setAmount(value);
     },
@@ -54,15 +45,20 @@ export function createAudioGraph(
       smooth(boost.gain, 1 + clamp(value, 0, MAX_VOLUME_BOOST) / 100);
     },
     setEQ(index: number, gain: number) {
-      if (!Number.isInteger(index) || !filters[index] || !Number.isFinite(gain))
+      if (
+        !Number.isInteger(index) ||
+        index < 0 ||
+        index >= EQ_FREQUENCIES.length ||
+        !Number.isFinite(gain)
+      )
         return;
-      smooth(filters[index].gain, clamp(gain, -12, 12));
+      equalizer.setBand(index, gain);
     },
     disconnect() {
-      for (const node of [source, ...filters, boost]) {
-        node.disconnect();
-      }
+      source.disconnect();
+      equalizer.disconnect();
       reverb.disconnect();
+      boost.disconnect();
     },
   };
 }

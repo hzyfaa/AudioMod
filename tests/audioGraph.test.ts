@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createAudioGraph } from "../src/audio/audioGraph";
+import { createAudioGraph, EQ_FREQUENCIES } from "../src/audio/audioGraph";
+import {
+  createEqualizer,
+  EQ_FREQUENCIES as EXTENSION_EQ_FREQUENCIES,
+} from "../extension/equalizer.js";
 import { createReverb } from "../extension/reverb.js";
 import { MockAudioContext } from "./audioMock";
 
@@ -75,6 +79,38 @@ describe("audio effects", () => {
       return [0, 1].map((channel) => Array.from(buffer.getChannelData(channel)));
     };
     expect(impulse(website)).toEqual(impulse(extension));
+  });
+
+  it("takes its equalizer bands from the extension's equalizer", () => {
+    // One list of bands, so the website's slider labels can't drift apart.
+    expect(EQ_FREQUENCIES).toBe(EXTENSION_EQ_FREQUENCIES);
+  });
+
+  it("shapes sound with the same equalizer filters as the extension", () => {
+    const website = new MockAudioContext();
+    website.sampleRate = 48000;
+    const graph = createAudioGraph(
+      website as unknown as AudioContext,
+      document.createElement("audio"),
+    );
+    const extension = new MockAudioContext();
+    extension.sampleRate = 48000;
+    const equalizer = createEqualizer(extension as unknown as AudioContext);
+
+    graph.setEQ(0, 99);
+    graph.setEQ(3, -4.5);
+    equalizer.setBand(0, 99);
+    equalizer.setBand(3, -4.5);
+
+    const filterSettings = (context: MockAudioContext) =>
+      context.filters.map((filter) => ({
+        type: filter.type,
+        frequency: filter.frequency.value,
+        Q: filter.Q.value,
+        gain: filter.gain.value,
+        changes: filter.gain.setTargetAtTime.mock.calls,
+      }));
+    expect(filterSettings(website)).toEqual(filterSettings(extension));
   });
 
   it("clamp EQ and reject invalid band indices", () => {
