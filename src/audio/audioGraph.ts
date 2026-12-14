@@ -1,4 +1,5 @@
-import { createImpulseResponseBuffer } from "../utils/audioUtils";
+// Shared with the extension so both surfaces have the same reverb.
+import { createReverb } from "../../extension/reverb.js";
 
 export const EQ_FREQUENCIES = [60, 150, 400, 1000, 2400, 15000] as const;
 export const MAX_VOLUME_BOOST = 200;
@@ -12,10 +13,7 @@ export function createAudioGraph(
   context: AudioContext,
   audio: HTMLAudioElement,
 ) {
-  const dry = context.createGain();
-  const wet = context.createGain();
   const boost = context.createGain();
-  const convolver = context.createConvolver();
   const filters = EQ_FREQUENCIES.map((frequency) => {
     const filter = context.createBiquadFilter();
     filter.type = "peaking";
@@ -24,11 +22,8 @@ export function createAudioGraph(
     filter.gain.value = 0;
     return filter;
   });
-
-  // Generate this expensive noise buffer once, not on every upload.
-  convolver.buffer = createImpulseResponseBuffer(context, 5, 5);
-  dry.gain.value = 1;
-  wet.gain.value = 0;
+  // Builds its impulse once here, not on every upload.
+  const reverb = createReverb(context);
   boost.gain.value = 1;
 
   const source = context.createMediaElementSource(audio);
@@ -37,8 +32,8 @@ export function createAudioGraph(
     previous.connect(filter);
     previous = filter;
   }
-  previous.connect(dry).connect(boost);
-  previous.connect(convolver).connect(wet).connect(boost);
+  previous.connect(reverb.input);
+  reverb.output.connect(boost);
   boost.connect(context.destination);
 
   const smooth = (parameter: AudioParam, value: number) => {
@@ -49,11 +44,9 @@ export function createAudioGraph(
 
   return {
     setReverb(value: number) {
+      // The shared reverb throws on invalid input; the website ignores it.
       if (!Number.isFinite(value)) return;
-      // Preserve the original sound: 100% effect uses a 50/50 mix.
-      const mix = clamp(value, 0, 100) / 200;
-      smooth(dry.gain, 1 - mix);
-      smooth(wet.gain, mix);
+      reverb.setAmount(value);
     },
     setVolumeBoost(value: number) {
       if (!Number.isFinite(value)) return;
@@ -66,9 +59,10 @@ export function createAudioGraph(
       smooth(filters[index].gain, clamp(gain, -12, 12));
     },
     disconnect() {
-      for (const node of [source, ...filters, dry, wet, convolver, boost]) {
+      for (const node of [source, ...filters, boost]) {
         node.disconnect();
       }
+      reverb.disconnect();
     },
   };
 }

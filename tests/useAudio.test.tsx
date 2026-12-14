@@ -81,8 +81,11 @@ describe("audio lifecycle", () => {
       0,
       0.015,
     );
-    expect(context.gains[1].gain.setTargetAtTime).toHaveBeenLastCalledWith(
-      0.35,
+    // gains: boost, then the shared reverb's input, output, dry and wet.
+    const wet = context.gains[4];
+    // 70% reverb on the equal-power blend.
+    expect(wet.gain.setTargetAtTime).toHaveBeenLastCalledWith(
+      Math.sin(0.7 * (Math.PI / 4)),
       0,
       0.015,
     );
