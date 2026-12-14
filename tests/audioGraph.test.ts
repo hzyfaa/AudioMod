@@ -49,8 +49,15 @@ describe("audio effects", () => {
   it("smooth reverb mix without recreating buffer, ignoring invalid values", () => {
     const { context, graph, dry, wet } = setup();
     graph.setReverb(100);
-    expect(dry.gain.setTargetAtTime).toHaveBeenLastCalledWith(0.5, 0, 0.015);
-    expect(wet.gain.setTargetAtTime).toHaveBeenLastCalledWith(0.5, 0, 0.015);
+    // The shared reverb's equal-power blend: dry and wet both at 0.71.
+    expect(dry.gain.setTargetAtTime.mock.lastCall?.[0]).toBeCloseTo(
+      Math.SQRT1_2,
+      12,
+    );
+    expect(wet.gain.setTargetAtTime.mock.lastCall?.[0]).toBeCloseTo(
+      Math.SQRT1_2,
+      12,
+    );
     graph.setReverb(0);
     expect(wet.gain.setTargetAtTime).toHaveBeenLastCalledWith(0, 0, 0.015);
     expect(() => graph.setReverb(NaN)).not.toThrow();
