@@ -20,8 +20,8 @@ beforeEach(async () => {
 		speedAvailable: true,
 		speed: 1.25,
 		speedMessage: "Speed applies to every player on this tab.",
-		capturedTabId: TAB_ID,
-		capturedTabTitle: "This tab's video",
+		tabId: TAB_ID,
+		tabTitle: "This tab's video",
 	};
 
 	document.body.innerHTML = new DOMParser().parseFromString(
@@ -129,8 +129,8 @@ describe("popup playback controls", () => {
 		// A response describing some other tab must be treated as inactive.
 		state = {
 			...state,
-			capturedTabId: 99,
-			capturedTabTitle: "Other tab's video",
+			tabId: 99,
+			tabTitle: "Other tab's video",
 		};
 
 		// Its own tab's "ended" notice makes the popup ask for status again.
@@ -160,6 +160,41 @@ describe("popup playback controls", () => {
 				tabId: TAB_ID,
 			});
 		});
+	});
+
+	it("shows default settings, not another tab's, when inactive", async () => {
+		// Another tab's session with every setting changed.
+		state = {
+			...state,
+			tabId: 99,
+			volume: 150,
+			reverb: 60,
+			eq: [3, 3, 3, 3, 3, 3],
+			speed: 0.75,
+			speedMessage: "Other tab's speed note",
+		};
+
+		const onMessage = chrome.runtime.onMessage.addListener.mock.calls[0][0];
+		onMessage({ target: "background", type: "ended", tabId: TAB_ID });
+
+		// Start is enabled once the popup has rendered the inactive state.
+		await waitFor(() => {
+			expect(document.querySelector("#start").disabled).toBe(false);
+		});
+
+		const value = (selector) => document.querySelector(selector).value;
+
+		expect(value("#volume")).toBe("100");
+		expect(value("#volume-value")).toBe("100%");
+		expect(value("#reverb")).toBe("0");
+		expect(value("#reverb-value")).toBe("0%");
+		expect(value("#eq-0")).toBe("0");
+		expect(value("#eq-5")).toBe("0");
+		expect(value("#speed")).toBe("1");
+		expect(value("#speed-value")).toBe("1.00×");
+		expect(document.querySelector("#speed-note").textContent).toBe(
+			"Start AudioMod to change this tab's playback speed.",
+		);
 	});
 
 	it("refreshes only when its own tab's session ends", async () => {

@@ -1,6 +1,5 @@
-import { EQ_FREQUENCIES } from "./equalizer.js";
+import { emptyAudioState, emptyMediaState } from "./emptyState.js";
 import { controlMedia } from "./mediaController.js";
-import { emptyMediaState } from "./mediaState.js";
 import { watchDetachedMedia } from "./pageMediaFinder.js";
 
 // How long the first injection of the page helper waits for a playing site to
@@ -9,10 +8,8 @@ const FINDER_WAIT_MS = 300;
 
 let pending = Promise.resolve();
 
-async function showState(active, tabId) {
-	await chrome.action.setBadgeText({ text: "" });
-	await chrome.action.setTitle({ title: "Open AudioMod" });
-
+// The toolbar badge and title belong to one tab. Other tabs keep theirs.
+async function showTabBadge(active, tabId) {
 	if (!Number.isInteger(tabId)) return;
 
 	try {
@@ -29,6 +26,7 @@ async function showState(active, tabId) {
 		try {
 			await chrome.tabs.get(tabId);
 		} catch {
+			// The tab was closed, so it has no badge to update.
 			return;
 		}
 		throw error;
@@ -71,16 +69,7 @@ async function sendToSession(type, extra, action) {
 // One tab's audio state. A tab without a session gets defaults.
 async function getAudioState(tabId) {
 	if (!(await chrome.offscreen.hasDocument())) {
-		return {
-			ok: true,
-			active: false,
-			capturedTabId: null,
-			captureSessionId: null,
-			volume: 100,
-			eq: EQ_FREQUENCIES.map(() => 0),
-			reverb: 0,
-			sessionCount: 0,
-		};
+		return { ok: true, ...emptyAudioState(), sessionCount: 0 };
 	}
 
 	return sendToAudio("status", { tabId });
@@ -91,18 +80,18 @@ async function getState(tabId) {
 	const audio = await getAudioState(tabId);
 
 	let media = emptyMediaState();
-	let capturedTabTitle = null;
+	let tabTitle = null;
 
 	if (audio.active) {
 		try {
 			const tab = await chrome.tabs.get(tabId);
-			capturedTabTitle = tab.title || `Tab ${tabId}`;
+			tabTitle = tab.title || `Tab ${tabId}`;
 		} catch {
-			capturedTabTitle = `Tab ${tabId}`;
+			tabTitle = `Tab ${tabId}`;
 		}
 
 		try {
-			media = await runMediaCommand(tabId, audio.captureSessionId, "read");
+			media = await runMediaCommand(tabId, audio.sessionId, "read");
 		} catch (error) {
 			media = emptyMediaState("Speed unavailable: " + error.message);
 		}
@@ -111,7 +100,7 @@ async function getState(tabId) {
 	return {
 		...audio,
 		...media,
-		capturedTabTitle,
+		tabTitle,
 	};
 }
 
@@ -151,15 +140,15 @@ async function runMediaCommand(tabId, sessionId, action, payload = {}) {
 	return result;
 }
 
-// Run a player command on this tab, using this tab's current run ID.
-async function commandPlayer(tabId, action, payload = {}) {
+// Run a speed command for this tab, using this tab's current run ID.
+async function commandTabSpeed(tabId, action, payload = {}) {
 	const audio = await getAudioState(tabId);
 
 	if (!audio.active) {
 		throw new Error("Start audio processing first.");
 	}
 
-	return runMediaCommand(tabId, audio.captureSessionId, action, payload);
+	return runMediaCommand(tabId, audio.sessionId, action, payload);
 }
 
 async function restorePlayers(tabId, sessionId) {
@@ -205,7 +194,7 @@ async function stopCapture(tabId) {
 
 	try {
 		const state = await getAudioState(tabId);
-		warning = await restorePlayers(tabId, state.captureSessionId);
+		warning = await restorePlayers(tabId, state.sessionId);
 	} catch (error) {
 		warning = "Could not read this tab's session: " + error.message;
 	}
@@ -216,7 +205,7 @@ async function stopCapture(tabId) {
 			await closeHostIfIdle();
 		}
 	} finally {
-		await showState(false, tabId);
+		await showTabBadge(false, tabId);
 	}
 
 	return warning;
@@ -226,9 +215,7 @@ async function stopCapture(tabId) {
 async function startCapture(tabId) {
 	const state = await getAudioState(tabId);
 
-	if (state.active) {
-		return "";
-	}
+	if (state.active) return;
 
 	try {
 		if (!(await chrome.offscreen.hasDocument())) {
@@ -258,8 +245,6 @@ async function startCapture(tabId) {
 
 		throw error;
 	}
-
-	return "";
 }
 
 async function handleCommand(message) {
@@ -268,7 +253,7 @@ async function handleCommand(message) {
 
 	switch (message.type) {
 		case "start":
-			warning = await startCapture(tabId);
+			await startCapture(tabId);
 			break;
 
 		case "stop":
@@ -297,14 +282,14 @@ async function handleCommand(message) {
 			);
 
 		case "speed":
-			await commandPlayer(tabId, "set", { value: message.value });
+			await commandTabSpeed(tabId, "set", { value: message.value });
 			break;
 
 		case "reset":
 			await sendToSession("reset", { tabId }, "resetting effects");
 
 			try {
-				await commandPlayer(tabId, "reset");
+				await commandTabSpeed(tabId, "reset");
 			} catch (error) {
 				warning =
 					"Audio effects reset, but speed could not be reset: " + error.message;
@@ -328,7 +313,7 @@ async function handleCommand(message) {
 	}
 
 	const state = await getState(tabId);
-	await showState(state.active, tabId);
+	await showTabBadge(state.active, tabId);
 
 	return {
 		...state,

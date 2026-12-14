@@ -25,4 +25,14 @@ export default tseslint.config(
       ],
     },
   },
+  // The Chrome extension (plain JavaScript, loaded unpacked) and its tests.
+  {
+    extends: [js.configs.recommended],
+    files: ['extension/**/*.js', 'tests/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      globals: { ...globals.browser, ...globals.webextensions },
+    },
+  },
 )

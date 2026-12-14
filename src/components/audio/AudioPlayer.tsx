@@ -5,8 +5,8 @@ import { ProgressBar } from "@/components/controls/ProgressBar";
 import { ReverbSlider } from "@/components/controls/ReverbSlider";
 import { Button } from "@/components/ui/button";
 import { Play, Pause } from "lucide-react";
-import { VolumeBooster } from "../controls/VolumeBooster";
-import { Equalizer } from "../controls/eq/Equalizer";
+import { VolumeBooster } from "@/components/controls/VolumeBooster";
+import { Equalizer } from "@/components/controls/eq/Equalizer";
 
 export function AudioPlayer() {
   const {
@@ -28,7 +28,6 @@ export function AudioPlayer() {
 
   return (
     <div className="flex flex-col items-center justify-center space-y-6">
-      {/* Upload button */}
       <UploadButton onUpload={uploadAudio} />
       <audio preload="metadata" ref={audioRef} src={audioFile ?? undefined} />
       {error && (
@@ -36,12 +35,11 @@ export function AudioPlayer() {
           {error}
         </p>
       )}
-      {/* audio controls - hidden until file is uploaded */}
+      {/* The controls appear once a file is uploaded. */}
       {audioFile && (
         <>
           {/* Song title */}
           <p className="text-base font-semibold py-5">{fileName}</p>
-          {/* Play/Pause Button */}
           <Button
             aria-label={isPlaying ? "Pause" : "Play"}
             size="icon"
@@ -50,19 +48,14 @@ export function AudioPlayer() {
           >
             {isPlaying ? <Pause size={36} /> : <Play size={36} />}
           </Button>
-          {/* Audio Seek */}
           <ProgressBar
             currentTime={progress}
             duration={duration}
             onSeek={seek}
           />
-          {/* Speed Slider */}
           <SpeedSlider onChange={updateSpeed} />
-          {/* Reverb Slider */}
           <ReverbSlider onChange={updateReverb} />
-          {/* Volume boost control */}
           <VolumeBooster onChange={updateVolumeBoost} />
-          {/* Equalizer control */}
           <Equalizer onChange={updateEQ} />
         </>
       )}

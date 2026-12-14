@@ -188,6 +188,34 @@ describe("audio lifecycle", () => {
     expect(controls.isPlaying).toBe(false);
   });
 
+  it("plays with one click after a play that was still starting is cancelled", async () => {
+    render(<Player />);
+    upload();
+    let finish!: () => void;
+    vi.mocked(HTMLMediaElement.prototype.play).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    // Play, then click again before playback has started: that cancels it.
+    let pending!: Promise<void>;
+    act(() => {
+      pending = controls.togglePlayback();
+    });
+    await act(() => controls.togglePlayback());
+    await act(async () => {
+      finish();
+      await pending;
+    });
+    expect(controls.isPlaying).toBe(false);
+
+    // The next click must start playback, not count as another cancel.
+    await act(() => controls.togglePlayback());
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2);
+    expect(controls.isPlaying).toBe(true);
+  });
+
   it("releases the last URL, audio source, nodes, and context on unmount", async () => {
     const { unmount } = render(<Player />);
     upload();

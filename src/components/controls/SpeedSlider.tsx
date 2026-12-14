@@ -3,17 +3,9 @@ import { useState } from "react";
 
 interface SpeedSliderProps {
   onChange: (value: number) => void;
-  min?: number;
-  max?: number;
-  step?: number;
 }
 
-export function SpeedSlider({
-  onChange,
-  min = 0.5,
-  max = 2,
-  step = 0.05,
-}: SpeedSliderProps) {
+export function SpeedSlider({ onChange }: SpeedSliderProps) {
   const [speed, setSpeed] = useState([1.0]);
 
   const handleChange = (v: number[]) => {
@@ -28,10 +20,9 @@ export function SpeedSlider({
       </label>
       <Slider
         aria-label="Playback speed"
-        id="speed-slider"
-        min={min}
-        max={max}
-        step={step}
+        min={0.5}
+        max={2}
+        step={0.05}
         value={speed}
         onValueChange={handleChange}
       />

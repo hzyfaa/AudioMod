@@ -3,17 +3,9 @@ import { useState } from "react";
 
 interface ReverbSliderProps {
   onChange: (value: number) => void;
-  min?: number;
-  max?: number;
-  step?: number;
 }
 
-export function ReverbSlider({
-  onChange,
-  min = 0,
-  max = 100,
-  step = 5,
-}: ReverbSliderProps) {
+export function ReverbSlider({ onChange }: ReverbSliderProps) {
   const [reverbValue, setReverbValue] = useState([0]);
 
   const handleChange = (v: number[]) => {
@@ -28,9 +20,9 @@ export function ReverbSlider({
       </label>
       <Slider
         aria-label="Reverb"
-        min={min}
-        max={max}
-        step={step}
+        min={0}
+        max={100}
+        step={5}
         value={reverbValue}
         onValueChange={handleChange}
       />

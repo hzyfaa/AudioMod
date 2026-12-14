@@ -199,7 +199,7 @@ describe("background with per-tab sessions", () => {
 		expect(a.reverb).toBe(60);
 		expect(b.active).toBe(true);
 		expect(b.reverb).toBe(0);
-		expect(a.captureSessionId).not.toBe(b.captureSessionId);
+		expect(a.sessionId).not.toBe(b.sessionId);
 
 		expect(streamFor(1).active).toBe(true);
 		expect(streamFor(2).active).toBe(true);
@@ -217,19 +217,39 @@ describe("background with per-tab sessions", () => {
 
 		expect(c.ok).toBe(true);
 		expect(c.active).toBe(false);
-		expect(c.capturedTabId).toBe(null);
-		expect(c.capturedTabTitle).toBe(null);
+		expect(c.tabId).toBe(null);
+		expect(c.tabTitle).toBe(null);
 		expect(c.volume).toBe(100);
 		expect(c.playerCount).toBe(0);
 		expect(c.speedAvailable).toBe(false);
 		expect(mediaCalls).toHaveLength(callsBefore);
 	});
 
+	it("shows defaults without opening the audio host when no tab is running", async () => {
+		const state = await popup("status", 5);
+
+		expect(state).toMatchObject({
+			ok: true,
+			active: false,
+			tabId: null,
+			sessionId: null,
+			tabTitle: null,
+			volume: 100,
+			eq: [0, 0, 0, 0, 0, 0],
+			reverb: 0,
+			sessionCount: 0,
+			speed: 1,
+			speedAvailable: false,
+		});
+		expect(chrome.offscreen.createDocument).not.toHaveBeenCalled();
+		expect(scriptCalls).toEqual([]);
+	});
+
 	it("stopping B restores only B's players and keeps A and the host", async () => {
 		await popup("start", 1);
 		await popup("start", 2);
 
-		const runB = (await popup("status", 2)).captureSessionId;
+		const runB = (await popup("status", 2)).sessionId;
 
 		await popup("stop", 2);
 
@@ -381,7 +401,7 @@ describe("background with per-tab sessions", () => {
 		await popup("start", 1);
 		await popup("start", 2);
 
-		const runB = (await popup("status", 2)).captureSessionId;
+		const runB = (await popup("status", 2)).sessionId;
 
 		// What Chrome does when tab B is closed: B's track ends.
 		streamFor(2).track.onended();
