@@ -2,6 +2,8 @@ import { EQ_FREQUENCIES } from "./equalizer.js";
 import { emptyAudioState, emptyMediaState } from "./emptyState.js";
 import { createOrb } from "./orb.js";
 
+const popupRoot = document.querySelector("#popup");
+const controls = document.querySelector("#controls");
 const orb = document.querySelector("#orb");
 const orbDrawing = createOrb(document.querySelector("#orb-canvas"));
 const volumeSlider = document.querySelector("#volume");
@@ -86,11 +88,16 @@ function orbState() {
 	return active ? "on" : "off";
 }
 
-function updateOrbDrawing() {
+// The controls show while starting or on, and go away as soon as Stop is
+// pressed, together with the orb's dust.
+function controlsShown() {
 	const state = orbState();
+	return state === "starting" || state === "on";
+}
 
+function updateOrbDrawing() {
 	orbDrawing.update({
-		on: state === "starting" || state === "on",
+		on: controlsShown(),
 		speed: orbSpeed,
 		reverb: orbReverb,
 		instant: firstRender,
@@ -111,6 +118,13 @@ function updateControls() {
 
 	resetButton.disabled = !active;
 	resetButton.setAttribute("aria-disabled", String(busy));
+
+	// Off: only the orb. inert takes the hidden parts out of Tab order and
+	// away from screen readers; popup.css animates the change.
+	const shown = controlsShown();
+	popupRoot.dataset.ui = shown ? "on" : "off";
+	controls.toggleAttribute("inert", !shown);
+	resetButton.toggleAttribute("inert", !shown);
 
 	volumeSlider.disabled = busy || !active;
 	reverbSlider.disabled = busy || !active;
@@ -156,6 +170,16 @@ function render(state) {
 		output.value = formatGain(value);
 		slider.setAttribute("aria-valuetext", formatGain(value));
 	});
+
+	if (firstRender) {
+		// The first state shows at once: a popup reopened on a running tab
+		// gets no Start animation. popup.css turns transitions off while
+		// "instant" is set; it is removed once that state has been drawn.
+		popupRoot.classList.add("instant");
+		globalThis.requestAnimationFrame?.(() => {
+			requestAnimationFrame(() => popupRoot.classList.remove("instant"));
+		});
+	}
 
 	updateControls();
 	firstRender = false;

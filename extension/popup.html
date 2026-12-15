@@ -6,82 +6,101 @@
 		<link rel="stylesheet" href="popup.css" />
 	</head>
 	<body>
-		<h1>AudioMod</h1>
+		<!-- data-ui is "off" (only the orb, centred) or "on" (the orb at the top,
+		     the controls under it). popup.js switches it; popup.css animates it. -->
+		<main id="popup" data-ui="off">
+			<div class="orb-row">
+				<!-- The orb is the only Start/Stop button. It has no text or icon;
+				     its name says what a press will do, and data-state drives its
+				     look. -->
+				<button
+					id="orb"
+					type="button"
+					aria-label="Start AudioMod on this tab"
+					aria-disabled="true"
+					data-state="off"
+				>
+					<!-- The dust is drawn here by orb.js; screen readers use the
+					     button's name instead. -->
+					<canvas
+						id="orb-canvas"
+						width="170"
+						height="170"
+						aria-hidden="true"
+					></canvas>
+				</button>
 
-		<!-- The orb is the only Start/Stop button. It has no text or icon; its
-		     name says what a press will do, and data-state drives its look. -->
-		<button
-			id="orb"
-			type="button"
-			aria-label="Start AudioMod on this tab"
-			aria-disabled="true"
-			data-state="off"
-		>
-			<!-- The dust is drawn here by orb.js; screen readers use the
-			     button's name instead. -->
-			<canvas id="orb-canvas" width="170" height="170" aria-hidden="true"></canvas>
-		</button>
+				<!-- Until piece 8 (message pill, hidden status), the status line
+				     shows as a small caption under the orb. -->
+				<p id="status" class="caption" role="status">Loading…</p>
+			</div>
 
-		<p id="status" role="status">Loading…</p>
+			<button id="reset" class="text-button" type="button" disabled inert>Reset all</button>
 
-		<button id="reset" type="button" disabled>Reset effects</button>
+			<!-- Hidden while off: inert takes it out of Tab order and away from
+			     screen readers. -->
+			<div id="controls" class="controls" inert>
+				<section class="group" aria-label="Slowed and reverb">
+					<div class="slider">
+						<p class="slider-head">
+							<label for="speed">Speed</label>
+							<output id="speed-value" for="speed">1.00×</output>
+						</p>
 
-		<fieldset>
-			<legend>Playback speed</legend>
+						<input
+							id="speed"
+							type="range"
+							min="0.5"
+							max="2"
+							step="0.05"
+							value="1"
+							disabled
+							aria-describedby="speed-note"
+						/>
 
-			<p>
-				<label for="speed">Speed</label>
-				<output id="speed-value" for="speed">1.00×</output>
-			</p>
+						<p id="speed-note" class="caption" role="status"></p>
+					</div>
 
-			<input
-				id="speed"
-				type="range"
-				min="0.5"
-				max="2"
-				step="0.05"
-				value="1"
-				disabled
-				aria-describedby="speed-note"
-			/>
+					<div class="slider">
+						<p class="slider-head">
+							<label for="reverb">Reverb</label>
+							<output id="reverb-value" for="reverb">0%</output>
+						</p>
 
-			<p id="speed-note" role="status"></p>
-		</fieldset>
+						<input
+							id="reverb"
+							type="range"
+							min="0"
+							max="100"
+							step="1"
+							value="0"
+							disabled
+						/>
+					</div>
+				</section>
 
-		<p>
-			<label for="volume">Volume</label>
-			<output id="volume-value" for="volume">100%</output>
-		</p>
+				<section class="group volume-row" aria-label="Volume">
+					<label for="volume">Volume</label>
 
-		<input
-			id="volume"
-			type="range"
-			min="0"
-			max="200"
-			step="1"
-			value="100"
-			disabled
-		/>
+					<input
+						id="volume"
+						type="range"
+						min="0"
+						max="200"
+						step="1"
+						value="100"
+						disabled
+					/>
 
-		<p>
-			<label for="reverb">Reverb strength</label>
-			<output id="reverb-value" for="reverb">0%</output>
-		</p>
+					<output id="volume-value" for="volume">100%</output>
+				</section>
 
-		<input
-			id="reverb"
-			type="range"
-			min="0"
-			max="100"
-			step="1"
-			value="0"
-			disabled
-		/>
-
-		<fieldset id="equalizer" disabled>
-			<legend>Equalizer</legend>
-			<div id="eq-bands"></div>
-		</fieldset>
+				<fieldset id="equalizer" class="group" disabled>
+					<legend>Equalizer</legend>
+					<div id="eq-bands"></div>
+				</fieldset>
+			</div>
+		</main>
 
 		<script type="module" src="popup.js"></script>
 	</body>

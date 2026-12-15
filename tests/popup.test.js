@@ -430,3 +430,78 @@ describe("popup orb drawing", () => {
 		finish({ ...state, active: false });
 	});
 });
+
+describe("popup orb-first layout", () => {
+	const popup = () => document.querySelector("#popup");
+	const controls = () => document.querySelector("#controls");
+	const reset = () => document.querySelector("#reset");
+
+	it("has no wordmark, and groups the controls under the orb", () => {
+		expect(document.querySelector("h1")).toBeNull();
+		expect(controls().querySelector("#speed")).not.toBeNull();
+		expect(controls().querySelector("#reverb")).not.toBeNull();
+		expect(controls().querySelector("#volume")).not.toBeNull();
+		expect(controls().querySelector("#equalizer")).not.toBeNull();
+		expect(reset().textContent).toBe("Reset all");
+	});
+
+	it("shows everything at once when reopened on a running tab", () => {
+		expect(popup().dataset.ui).toBe("on");
+		expect(controls().hasAttribute("inert")).toBe(false);
+		expect(reset().hasAttribute("inert")).toBe(false);
+	});
+
+	it("shows only the orb on an inactive tab; the rest is hidden from keyboard and screen readers", async () => {
+		await showInactiveTab();
+
+		expect(popup().dataset.ui).toBe("off");
+		expect(controls().hasAttribute("inert")).toBe(true);
+		expect(reset().hasAttribute("inert")).toBe(true);
+		expect(document.querySelector("#orb").hasAttribute("inert")).toBe(false);
+	});
+
+	it("brings the controls in from the moment Start is pressed", async () => {
+		await showInactiveTab();
+		const finish = deferredResponse();
+
+		fireEvent.click(document.querySelector("#orb"));
+
+		expect(popup().dataset.ui).toBe("on");
+		expect(controls().hasAttribute("inert")).toBe(false);
+
+		finish({ ...state, active: true });
+		await waitFor(() => {
+			expect(document.querySelector("#orb").dataset.state).toBe("on");
+		});
+	});
+
+	it("takes the controls away from the moment Stop is pressed", async () => {
+		const finish = deferredResponse();
+
+		fireEvent.click(document.querySelector("#orb"));
+
+		expect(popup().dataset.ui).toBe("off");
+		expect(controls().hasAttribute("inert")).toBe(true);
+
+		finish({ ...state, active: false });
+		await waitFor(() => {
+			expect(document.querySelector("#orb").dataset.state).toBe("off");
+		});
+	});
+
+	it("goes back to only the orb if Start fails", async () => {
+		await showInactiveTab();
+		request.mockRejectedValueOnce(new Error("Can't capture this tab"));
+
+		fireEvent.click(document.querySelector("#orb"));
+
+		await waitFor(() => {
+			expect(document.querySelector("#status").textContent).toBe(
+				"Can't capture this tab",
+			);
+		});
+
+		expect(popup().dataset.ui).toBe("off");
+		expect(controls().hasAttribute("inert")).toBe(true);
+	});
+});

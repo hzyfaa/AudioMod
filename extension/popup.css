@@ -82,8 +82,9 @@ body {
 	height: 600px;
 	margin: 0;
 	padding: var(--space-popup);
-	/* Until piece 4 the old layout is taller than 600 px, so it scrolls for
-	   now. The finished layout fits, and this becomes hidden. */
+	/* The layout fits in 600 px, so nothing scrolls at normal zoom. Scrolling
+	   stays allowed so that at a larger Chrome zoom nothing is cut off
+	   (WCAG 1.4.4). */
 	overflow-y: auto;
 	/* Indigo light from the top, faint teal from the bottom-right corner. */
 	background:
@@ -156,4 +157,207 @@ input {
 #orb[aria-disabled="true"],
 #reset[aria-disabled="true"] {
 	cursor: progress;
+}
+
+/* ---- Layout (DESIGN.md "Layout") ----
+   Top to bottom: the orb row (orb centred, Reset all at the top right), the
+   Slowed and reverb group, the Volume row and the Equalizer, 10 px apart. */
+
+#popup {
+	position: relative;
+}
+
+.orb-row {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+}
+
+.caption {
+	margin: 6px 0 0;
+	color: var(--caption-dusk);
+	font-size: var(--caption-size);
+	text-align: center;
+}
+
+/* Reset all: plain text, top right (DESIGN.md "Reset all button"). */
+.text-button {
+	position: absolute;
+	top: 0;
+	right: 0;
+	height: 36px;
+	padding: 0 4px;
+	border: 0;
+	border-radius: var(--radius-focus);
+	background: transparent;
+	color: var(--label-mist);
+	cursor: pointer;
+}
+
+.text-button:hover:not(:disabled) {
+	color: var(--mark-white);
+}
+
+.controls {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-group);
+	margin-top: var(--space-group);
+}
+
+.group {
+	margin: 0;
+	padding: var(--space-pool);
+}
+
+/* Speed and reverb: name and value on one line, the bar below. */
+.slider + .slider {
+	margin-top: var(--space-row);
+}
+
+.slider-head {
+	display: flex;
+	justify-content: space-between;
+	margin: 0 0 var(--space-label);
+}
+
+.slider input[type="range"] {
+	display: block;
+	width: 100%;
+	margin: 0;
+}
+
+#speed-note {
+	text-align: left;
+}
+
+/* Volume: one line, name | bar | value. */
+.volume-row {
+	display: grid;
+	grid-template-columns: 52px 1fr 38px;
+	gap: var(--space-inline);
+	align-items: center;
+	padding: 12px var(--space-pool);
+}
+
+.volume-row input[type="range"] {
+	width: 100%;
+	margin: 0;
+}
+
+.volume-row output {
+	text-align: right;
+}
+
+/* Equalizer: until piece 6 draws the curve, the six bands sit in a compact
+   grid of three columns. */
+#equalizer {
+	min-width: 0;
+	border: 0;
+	padding: 14px var(--space-pool);
+}
+
+#equalizer legend {
+	float: left;
+	width: 100%;
+	margin-bottom: 8px;
+	padding: 0;
+}
+
+#eq-bands {
+	clear: both;
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 8px var(--space-inline);
+}
+
+#eq-bands p {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	margin: 0;
+	font-size: var(--caption-size);
+}
+
+#eq-bands label {
+	color: var(--caption-dusk);
+}
+
+#eq-bands br {
+	display: none;
+}
+
+#eq-bands input {
+	grid-column: 1 / -1;
+	width: 100%;
+	margin: 4px 0 0;
+}
+
+/* ---- Off and on (DESIGN.md "Popup states" and "Motion") ----
+   Off: only the orb, moved down 220 px to the middle of the popup; the rest
+   keeps its place in the layout but is hidden (and inert, set by popup.js).
+   Start: the orb rises while the groups blur in, top to bottom. Stop: the
+   controls go first, then the orb sinks back. */
+
+.orb-row {
+	transition: transform 0.75s cubic-bezier(0.34, 1.2, 0.5, 1);
+}
+
+#popup[data-ui="off"] .orb-row {
+	transform: translateY(220px);
+	transition: transform 0.7s cubic-bezier(0.45, 0, 0.2, 1) 0.15s;
+}
+
+.text-button {
+	transition:
+		opacity 0.4s ease-out 0.35s,
+		color 0.15s;
+}
+
+#popup[data-ui="off"] .text-button {
+	visibility: hidden;
+	opacity: 0;
+	transition:
+		opacity 0.2s ease-in,
+		visibility 0s linear 0.2s;
+}
+
+.controls .group {
+	transition:
+		opacity 0.45s ease-out,
+		filter 0.45s ease-out,
+		transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.controls .group:nth-child(1) {
+	transition-delay: 0.22s;
+}
+
+.controls .group:nth-child(2) {
+	transition-delay: 0.3s;
+}
+
+.controls .group:nth-child(3) {
+	transition-delay: 0.38s;
+}
+
+#popup[data-ui="off"] .controls {
+	visibility: hidden;
+	transition: visibility 0s linear 0.22s;
+}
+
+#popup[data-ui="off"] .controls .group {
+	opacity: 0;
+	filter: blur(6px);
+	transform: translateY(14px);
+	transition:
+		opacity 0.2s ease-in,
+		filter 0.2s ease-in,
+		transform 0.22s ease-in;
+	transition-delay: 0s;
+}
+
+/* The first state the popup shows appears at once (popup.js sets this). */
+#popup.instant,
+#popup.instant * {
+	transition: none !important;
 }
