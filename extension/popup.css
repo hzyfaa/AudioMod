@@ -153,6 +153,16 @@ input {
 	outline-offset: 4px;
 }
 
+/* Can't run on this page (DESIGN.md "Orb", disabled): the dust at 35%
+   strength, no hover, and the button truly disabled. */
+#orb:disabled {
+	cursor: default;
+}
+
+#orb:disabled #orb-canvas {
+	opacity: 0.35;
+}
+
 /* Busy (a command is running): presses are ignored, focus stays. */
 #orb[aria-disabled="true"],
 #reset[aria-disabled="true"] {
@@ -221,8 +231,77 @@ input {
 	margin: 0 0 var(--space-label);
 }
 
-#speed-note {
-	text-align: left;
+/* ---- Messages (DESIGN.md "Message pill") ----
+   The status line is for screen readers only: the orb shows the state. */
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+}
+
+/* A message spot is the live region; it has no size of its own, so an empty
+   one takes no space. The pill inside it is the only text that appears on
+   its own, and only for a problem. */
+.message-spot {
+	display: flex;
+	justify-content: center;
+}
+
+.pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 14px;
+	border: 1px solid var(--pill-border);
+	border-radius: var(--radius-pill);
+	background: var(--pill-background);
+	color: var(--text-moon);
+	font-size: var(--text-size);
+	line-height: 1.2;
+	/* Messages are one line (36 characters or fewer). If a fallback font or
+	   zoom makes one too wide, it wraps evenly inside the popup instead of
+	   running off the edge. */
+	max-width: 100%;
+	text-wrap: balance;
+}
+
+.pill-icon {
+	flex: none;
+	width: 14px;
+	height: 14px;
+	fill: none;
+	stroke: var(--eq-line);
+	stroke-width: 1.3;
+	stroke-linecap: round;
+}
+
+/* Under the orb (while off): a little below the dust. */
+#orb-message {
+	margin-top: 22px;
+}
+
+/* Over the speed row: the row blurs and dims, the pill sits on top. */
+.slider.speed {
+	position: relative;
+}
+
+#speed-message {
+	position: absolute;
+	inset: 0;
+	align-items: center;
+	pointer-events: none;
+}
+
+.slider.speed[data-message] > .slider-head,
+.slider.speed[data-message] > .bar {
+	filter: blur(3px);
+	opacity: 0.55;
 }
 
 /* Volume: one line, name | bar | value. */

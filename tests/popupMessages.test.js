@@ -1,0 +1,241 @@
+import html from "../extension/popup.html?raw";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, waitFor } from "@testing-library/react";
+
+// The popup's messages (piece 8): a visually hidden status line for screen
+// readers, and one short pill over the part a problem is about (the speed row
+// while on, under the orb while off). Mock checks with a stand-in chrome API
+// and a stand-in orb drawing.
+
+const TAB_ID = 42;
+
+let state;
+let request;
+
+const $ = (selector) => document.querySelector(selector);
+const orbMessage = () => $("#orb-message").textContent;
+const speedMessage = () => $("#speed-message").textContent;
+
+async function openPopup(tabs = [{ id: TAB_ID }]) {
+	vi.resetModules();
+	vi.doMock("../extension/orb.js", () => ({
+		createOrb: () => ({ update() {}, setHover() {}, destroy() {} }),
+	}));
+
+	document.body.innerHTML = new DOMParser().parseFromString(
+		html,
+		"text/html",
+	).body.innerHTML;
+
+	request = vi.fn(async (message) => {
+		if (message.type === "speed") state = { ...state, speed: message.value };
+		return { ...state };
+	});
+
+	vi.stubGlobal("chrome", {
+		runtime: { sendMessage: request, onMessage: { addListener: vi.fn() } },
+		tabs: { query: vi.fn(async () => tabs) },
+	});
+
+	await import("../extension/popup.js");
+}
+
+beforeEach(async () => {
+	state = {
+		ok: true,
+		active: true,
+		tabId: TAB_ID,
+		volume: 100,
+		reverb: 0,
+		eq: [0, 0, 0, 0, 0, 0],
+		playerCount: 1,
+		speedAvailable: true,
+		speedReason: null,
+		speed: 1,
+		speedMessage: "Speed applies to every player on this tab.",
+		warning: "",
+	};
+
+	vi.spyOn(console, "warn").mockImplementation(() => {});
+
+	await openPopup();
+	await waitFor(() => {
+		expect($("#orb").dataset.state).toBe("on");
+	});
+});
+
+afterEach(() => {
+	document.body.innerHTML = "";
+	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+});
+
+// Re-reads this tab's state, as the popup does when its session ends.
+async function refresh(changes) {
+	state = { ...state, ...changes };
+	chrome.runtime.onMessage.addListener.mock.calls[0][0]({
+		target: "background",
+		type: "ended",
+		tabId: TAB_ID,
+	});
+	await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+describe("popup status for screen readers", () => {
+	it("is a visually hidden status line; the always-on speed note is gone", () => {
+		expect($("#status").classList.contains("visually-hidden")).toBe(true);
+		expect($("#status").textContent).toBe("AudioMod is on for this tab");
+		expect($("#speed-note")).toBeNull();
+		expect(orbMessage()).toBe("");
+		expect(speedMessage()).toBe("");
+	});
+
+	it("says when there is no player yet, without a pill", async () => {
+		await refresh({ playerCount: 0 });
+
+		await waitFor(() => {
+			expect($("#status").textContent).toBe(
+				"No player yet; speed applies when one starts",
+			);
+		});
+		expect(speedMessage()).toBe("");
+		expect($("#speed").disabled).toBe(false);
+	});
+
+	it("writes the status and the messages only when their text changes", async () => {
+		const changes = [];
+		const observer = new MutationObserver((records) => changes.push(...records));
+		for (const id of ["#status", "#speed-message", "#orb-message"]) {
+			observer.observe($(id), { childList: true, characterData: true, subtree: true });
+		}
+
+		for (const value of ["0.9", "0.8", "0.7"]) {
+			fireEvent.input($("#speed"), { target: { value } });
+			await new Promise((resolve) => setTimeout(resolve, 0));
+		}
+
+		observer.disconnect();
+		expect(changes).toEqual([]);
+	});
+});
+
+describe("popup message pill over the speed row", () => {
+	it("says speed is fixed on live streams; the rest keeps working", async () => {
+		await refresh({ speedAvailable: false, speedReason: "live", playerCount: 0 });
+
+		await waitFor(() => {
+			expect(speedMessage()).toBe("Speed is fixed on live streams");
+		});
+		expect($("#speed").disabled).toBe(true);
+		expect($("#speed").getAttribute("aria-describedby")).toBe("speed-message");
+		expect($(".slider.speed").hasAttribute("data-message")).toBe(true);
+		expect($("#volume").disabled).toBe(false);
+		expect($("#reverb").disabled).toBe(false);
+	});
+
+	it("says speed can't change on this page when its players can't be read", async () => {
+		await refresh({ speedAvailable: false, speedReason: "page" });
+
+		await waitFor(() => {
+			expect(speedMessage()).toBe("Speed can't change on this page");
+		});
+	});
+
+	it("says a speed change didn't apply, until the next speed change", async () => {
+		request.mockRejectedValueOnce(
+			new Error("A player did not accept the requested speed."),
+		);
+
+		fireEvent.input($("#speed"), { target: { value: "0.75" } });
+
+		await waitFor(() => {
+			expect(speedMessage()).toBe("Speed couldn't change. Try again");
+		});
+		// Still usable, so you can try again; the raw error goes to the console.
+		expect($("#speed").disabled).toBe(false);
+		expect(console.warn).toHaveBeenCalled();
+
+		fireEvent.input($("#speed"), { target: { value: "0.8" } });
+		expect(speedMessage()).toBe("");
+	});
+
+	it("says when Reset couldn't reset the speed", async () => {
+		request.mockResolvedValueOnce({
+			...state,
+			warning: "Audio effects reset, but speed could not be reset: no player",
+		});
+
+		fireEvent.click($("#reset"));
+
+		await waitFor(() => {
+			expect(speedMessage()).toBe("Speed couldn't be reset");
+		});
+		expect($("#status").textContent).toBe("AudioMod is on for this tab");
+	});
+});
+
+describe("popup message pill under the orb", () => {
+	async function showOff() {
+		await refresh({ active: false });
+		await waitFor(() => {
+			expect($("#orb").dataset.state).toBe("off");
+		});
+	}
+
+	it("says AudioMod can't run on this page, under a dim, disabled orb", async () => {
+		await showOff();
+		request.mockRejectedValueOnce(new Error("Chrome pages cannot be captured."));
+
+		fireEvent.click($("#orb"));
+
+		await waitFor(() => {
+			expect(orbMessage()).toBe("AudioMod can't run on this page");
+		});
+		expect($("#orb").disabled).toBe(true);
+		expect($("#orb").getAttribute("aria-describedby")).toBe("orb-message");
+		expect($("#popup").dataset.ui).toBe("off");
+		expect($("#status").textContent).toBe("AudioMod is off for this tab");
+		expect(console.warn).toHaveBeenCalled();
+	});
+
+	it("says the tab is already being captured, until the next press", async () => {
+		await showOff();
+		request.mockRejectedValueOnce(
+			new Error("Cannot capture a tab with an active stream."),
+		);
+
+		fireEvent.click($("#orb"));
+
+		await waitFor(() => {
+			expect(orbMessage()).toBe("This tab is already being captured");
+		});
+		expect($("#orb").disabled).toBe(false);
+
+		fireEvent.click($("#orb"));
+		expect(orbMessage()).toBe("");
+	});
+
+	it("says when Stop couldn't put a player's speed back", async () => {
+		request.mockResolvedValueOnce({
+			...state,
+			active: false,
+			warning: "Some player settings could not be restored: gone",
+		});
+
+		fireEvent.click($("#orb"));
+
+		await waitFor(() => {
+			expect(orbMessage()).toBe("Speed couldn't be restored here");
+		});
+		expect($("#orb").dataset.state).toBe("off");
+	});
+
+	it("says AudioMod couldn't load when the popup can't find its tab", async () => {
+		await openPopup([]);
+
+		await waitFor(() => {
+			expect(orbMessage()).toBe("AudioMod couldn't load. Reopen it");
+		});
+		expect($("#orb").getAttribute("aria-disabled")).toBe("true");
+	});
+});

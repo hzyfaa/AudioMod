@@ -15,13 +15,17 @@ export function emptyAudioState() {
 	};
 }
 
+// speedReason says why speed can't change while a tab is on: "live" (every
+// player is a live stream) or "page" (the page's players can't be read).
 export function emptyMediaState(
 	message = "Start AudioMod to change this tab's playback speed.",
+	speedReason = null,
 ) {
 	return {
 		playerCount: 0,
 		speed: 1,
 		speedAvailable: false,
+		speedReason,
 		speedMessage: message,
 	};
 }

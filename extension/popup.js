@@ -1,6 +1,11 @@
 import { EQ_FREQUENCIES } from "./equalizer.js";
 import { emptyAudioState, emptyMediaState } from "./emptyState.js";
 import { EQ_POINT_X, eqCurve } from "./eqCurve.js";
+import {
+	MESSAGES,
+	speedConditionMessage,
+	startFailureMessage,
+} from "./messages.js";
 import { createOrb } from "./orb.js";
 
 const popupRoot = document.querySelector("#popup");
@@ -21,7 +26,9 @@ const resetButton = document.querySelector("#reset");
 
 const speedSlider = document.querySelector("#speed");
 const speedValue = document.querySelector("#speed-value");
-const speedNote = document.querySelector("#speed-note");
+const speedRow = document.querySelector(".slider.speed");
+const speedMessage = document.querySelector("#speed-message");
+const orbMessage = document.querySelector("#orb-message");
 
 // The tab this popup was opened on. Read once, then sent with every request.
 let tabId = null;
@@ -35,13 +42,78 @@ let orbSpeed = 1;
 let orbReverb = 0;
 // The first state the popup shows is drawn at once, with no Start animation.
 let firstRender = true;
+let playerCount = 0;
 
+// Messages (piece 8; wording in messages.js). A condition message stays while
+// it is true; a message about a failed action stays until the next action on
+// the same part.
+let cantRun = false; // Chrome won't let AudioMod run on this page
+let speedCondition = ""; // why speed can't change on this tab, if it can't
+let speedProblem = ""; // the last speed action that didn't work
+let orbProblem = ""; // the last Start/Stop (or loading) that didn't work
+
+// This tab's state for screen readers, in the visually hidden status line.
 const STATUS = {
 	off: "AudioMod is off for this tab",
 	on: "AudioMod is on for this tab",
+	noPlayer: "No player yet; speed applies when one starts",
 	start: "Starting AudioMod on this tab",
 	stop: "Stopping AudioMod",
 };
+
+// Writes text only when it changes, so screen readers don't hear the same
+// status again on every speed step (F10).
+function setText(element, text) {
+	if (element.textContent !== text) element.textContent = text;
+}
+
+// Shows one message as the pill in a spot, or empties the spot. The spot is
+// the live region; the pill (an info icon and the text) is added inside it.
+function showMessage(spot, text) {
+	if (spot.textContent === text) return;
+
+	spot.replaceChildren();
+	if (!text) return;
+
+	const pill = document.createElement("span");
+	pill.className = "pill";
+	pill.innerHTML =
+		'<svg class="pill-icon" viewBox="0 0 14 14" aria-hidden="true">' +
+		'<circle cx="7" cy="7" r="6" /><path d="M7 6.2v3.6M7 4.2v.1" /></svg>';
+	pill.append(text);
+	spot.append(pill);
+}
+
+function updateStatus() {
+	// Until the first state arrives, the status keeps saying "Loading…".
+	if (firstRender && !pendingCommand) return;
+
+	let text = STATUS.off;
+
+	if (pendingCommand === "start") text = STATUS.start;
+	else if (pendingCommand === "stop") text = STATUS.stop;
+	else if (active) {
+		text = playerCount === 0 && speedAvailable ? STATUS.noPlayer : STATUS.on;
+	}
+
+	setText(statusText, text);
+}
+
+// Over the speed row while on; under the orb while off.
+function updateMessages() {
+	const shown = controlsShown();
+	const underOrb = shown ? "" : cantRun ? MESSAGES.cantRun : orbProblem;
+	const onSpeed = shown && active ? speedCondition || speedProblem : "";
+
+	showMessage(orbMessage, underOrb);
+	showMessage(speedMessage, onSpeed);
+	speedRow.toggleAttribute("data-message", Boolean(onSpeed));
+}
+
+// The original error, kept for debugging; the popup shows a plain message.
+function logProblem(error) {
+	console.warn("AudioMod:", error?.message ?? error);
+}
 
 function formatGain(value) {
 	return `${value > 0 ? "+" : ""}${value} dB`;
@@ -97,9 +169,7 @@ const bandControls = EQ_FREQUENCIES.map((frequency, index) => {
 		showBand(index);
 		drawEqCurve();
 
-		void request("eq", { index, value }).catch((error) => {
-			statusText.textContent = error.message;
-		});
+		void request("eq", { index, value }).catch(refreshAfterError);
 	});
 
 	bandsContainer.append(slider);
@@ -158,6 +228,8 @@ function updateControls() {
 		active ? "Stop AudioMod on this tab" : "Start AudioMod on this tab",
 	);
 	orb.setAttribute("aria-disabled", String(busy));
+	// Can't run on this page: the orb is dim and truly disabled.
+	orb.disabled = cantRun;
 	updateOrbDrawing();
 
 	resetButton.disabled = !active;
@@ -183,6 +255,9 @@ function updateControls() {
 	equalizerControls.disabled = busy || !active;
 
 	speedSlider.disabled = busy || !active || !speedAvailable;
+
+	updateStatus();
+	updateMessages();
 }
 
 function render(state) {
@@ -200,6 +275,8 @@ function render(state) {
 	showPercent(reverbSlider, reverbValue);
 
 	speedAvailable = state.speedAvailable;
+	playerCount = state.playerCount ?? 0;
+	speedCondition = active ? speedConditionMessage(state.speedReason) : "";
 
 	// A tab whose speed can't change keeps the orb at a calm 1× tempo.
 	orbSpeed = speedAvailable ? state.speed : 1;
@@ -207,13 +284,6 @@ function render(state) {
 
 	speedSlider.value = String(state.speed);
 	showSpeed();
-	speedNote.textContent = state.speedMessage;
-
-	statusText.textContent = active ? STATUS.on : STATUS.off;
-
-	if (state.warning) {
-		statusText.textContent = state.warning;
-	}
 
 	bandControls.forEach(({ slider }, index) => {
 		slider.value = String(state.eq[index]);
@@ -252,23 +322,41 @@ async function request(type, extra = {}) {
 async function runCommand(type, extra = {}) {
 	busy = true;
 
+	// A new press clears the old message about that part.
 	if (type === "start" || type === "stop") {
 		pendingCommand = type;
-		statusText.textContent = STATUS[type];
+		orbProblem = "";
 	}
+	if (type === "reset") speedProblem = "";
 
 	updateControls();
 
 	try {
-		render(await request(type, extra));
+		const state = await request(type, extra);
+		render(state);
+
+		// Stop or Reset worked, but a player's speed didn't follow.
+		if (state.warning) {
+			logProblem(state.warning);
+			if (type === "reset") speedProblem = MESSAGES.speedNotReset;
+			if (type === "stop") orbProblem = MESSAGES.speedNotRestored;
+		}
 	} catch (error) {
+		logProblem(error);
+
 		try {
 			render(await request("status"));
 		} catch {
 			// Keep the last known state if refreshing also fails.
 		}
 
-		statusText.textContent = error.message;
+		const message = startFailureMessage(error?.message);
+
+		if (type === "start" && message === MESSAGES.cantRun) {
+			cantRun = true;
+		} else if (type === "start" || message === MESSAGES.cantLoad) {
+			orbProblem = message;
+		}
 	} finally {
 		busy = false;
 		pendingCommand = null;
@@ -281,7 +369,8 @@ let pointerOver = false;
 let keyboardFocus = false;
 
 function updateOrbHover() {
-	orbDrawing.setHover(pointerOver || keyboardFocus);
+	// A disabled orb (can't run on this page) doesn't respond to hover.
+	orbDrawing.setHover(!orb.disabled && (pointerOver || keyboardFocus));
 }
 
 orb.addEventListener("pointerenter", () => {
@@ -307,13 +396,25 @@ orb.addEventListener("click", () => {
 	void runCommand(active ? "stop" : "start");
 });
 
+// An effect change that fails usually means the session ended: log it and
+// show this tab's real state, without locking anything.
+async function refreshAfterError(error) {
+	logProblem(error);
+
+	try {
+		render(await request("status"));
+	} catch (refreshError) {
+		logProblem(refreshError);
+		orbProblem = MESSAGES.cantLoad;
+		updateControls();
+	}
+}
+
 volumeSlider.addEventListener("input", () => {
 	const volume = Number(volumeSlider.value);
 	showPercent(volumeSlider, volumeValue);
 
-	void request("volume", { volume }).catch((error) => {
-		statusText.textContent = error.message;
-	});
+	void request("volume", { volume }).catch(refreshAfterError);
 });
 
 reverbSlider.addEventListener("input", () => {
@@ -322,9 +423,7 @@ reverbSlider.addEventListener("input", () => {
 	orbReverb = value;
 	updateOrbDrawing();
 
-	void request("reverb", { value }).catch((error) => {
-		statusText.textContent = error.message;
-	});
+	void request("reverb", { value }).catch(refreshAfterError);
 });
 
 resetButton.addEventListener("click", () => {
@@ -354,14 +453,15 @@ async function sendSpeed(value) {
 		if (nextSpeed === null) render(state);
 	} catch (error) {
 		nextSpeed = null;
+		logProblem(error);
+		speedProblem = MESSAGES.speedFailed;
 
 		try {
 			render(await request("status"));
 		} catch {
 			// Keep the last known state if refreshing also fails.
+			updateControls();
 		}
-
-		statusText.textContent = error.message;
 	} finally {
 		speedSending = false;
 
@@ -374,6 +474,9 @@ async function sendSpeed(value) {
 }
 
 speedSlider.addEventListener("input", () => {
+	// A new speed step clears the message about the last one.
+	speedProblem = "";
+	updateMessages();
 	showSpeed();
 	orbSpeed = Number(speedSlider.value);
 	updateOrbDrawing();
@@ -405,7 +508,9 @@ async function init() {
 		tabId = tab.id;
 	} catch (error) {
 		// Every control stays disabled because busy is still true.
-		statusText.textContent = error.message;
+		logProblem(error);
+		orbProblem = MESSAGES.cantLoad;
+		updateControls();
 		return;
 	}
 

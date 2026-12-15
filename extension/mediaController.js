@@ -355,7 +355,12 @@ export function controlMedia(sessionId, action, payload = {}) {
 		return {
 			ok: true,
 			playerCount: changeable.length,
-			speedAvailable: true,
+			// Players exist but none can change speed (live streams): speed is
+			// unavailable. With no player yet it stays available, because the
+			// speed applies when one starts.
+			speedAvailable: changeable.length > 0 || elements.length === 0,
+			speedReason:
+				changeable.length === 0 && elements.length > 0 ? "live" : null,
 			speed,
 			speedMessage,
 		};

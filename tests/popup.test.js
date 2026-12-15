@@ -130,9 +130,10 @@ describe("popup playback controls", () => {
 			target: { value: "0.75" },
 		});
 
+		// A plain message over the speed row; Chrome's text goes to the console.
 		await waitFor(() => {
-			expect(document.querySelector("#status").textContent).toBe(
-				"Player was replaced",
+			expect(document.querySelector("#speed-message").textContent).toBe(
+				"Speed couldn't change. Try again",
 			);
 		});
 
@@ -206,9 +207,7 @@ describe("popup playback controls", () => {
 		expect(value("#eq-5")).toBe("0");
 		expect(value("#speed")).toBe("1");
 		expect(value("#speed-value")).toBe("1.00");
-		expect(document.querySelector("#speed-note").textContent).toBe(
-			"Start AudioMod to change this tab's playback speed.",
-		);
+		expect(document.querySelector("#speed-message").textContent).toBe("");
 	});
 
 	it("refreshes only when its own tab's session ends", async () => {
@@ -492,13 +491,14 @@ describe("popup orb-first layout", () => {
 
 	it("goes back to only the orb if Start fails", async () => {
 		await showInactiveTab();
-		request.mockRejectedValueOnce(new Error("Can't capture this tab"));
+		request.mockRejectedValueOnce(new Error("Error starting tab capture"));
 
 		fireEvent.click(document.querySelector("#orb"));
 
+		// A plain message under the orb; Chrome's text goes to the console.
 		await waitFor(() => {
-			expect(document.querySelector("#status").textContent).toBe(
-				"Can't capture this tab",
+			expect(document.querySelector("#orb-message").textContent).toBe(
+				"AudioMod couldn't start here",
 			);
 		});
 

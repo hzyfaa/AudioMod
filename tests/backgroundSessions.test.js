@@ -245,6 +245,26 @@ describe("background with per-tab sessions", () => {
 		expect(scriptCalls).toEqual([]);
 	});
 
+	it("reports a tab whose players can't be read as speed unavailable on this page", async () => {
+		await popup("start", 1);
+
+		const original = chrome.scripting.executeScript.getMockImplementation();
+		chrome.scripting.executeScript.mockImplementation(async (details) => {
+			if (details.args?.[1] === "read") {
+				throw new Error("Cannot access contents of the page.");
+			}
+			return original(details);
+		});
+
+		const state = await popup("status", 1);
+
+		expect(state).toMatchObject({
+			active: true,
+			speedAvailable: false,
+			speedReason: "page",
+		});
+	});
+
 	it("stopping B restores only B's players and keeps A and the host", async () => {
 		await popup("start", 1);
 		await popup("start", 2);

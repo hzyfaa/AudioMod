@@ -93,7 +93,7 @@ async function getState(tabId) {
 		try {
 			media = await runMediaCommand(tabId, audio.sessionId, "read");
 		} catch (error) {
-			media = emptyMediaState("Speed unavailable: " + error.message);
+			media = emptyMediaState("Speed unavailable: " + error.message, "page");
 		}
 	}
 
