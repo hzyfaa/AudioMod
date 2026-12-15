@@ -592,6 +592,8 @@ describe("popup equalizer curve", () => {
 			expect([point.min, point.max, point.step]).toEqual(["-12", "12", "1"]);
 			expect(point.getAttribute("aria-label")).toBe(band);
 			expect(point.getAttribute("aria-valuetext")).toBe(`${band}, 0 dB`);
+			// Turned on its side: screen readers announce it as up and down.
+			expect(point.getAttribute("aria-orientation")).toBe("vertical");
 		});
 
 		expect(document.querySelectorAll("#equalizer output")).toHaveLength(0);

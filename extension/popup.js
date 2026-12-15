@@ -88,6 +88,8 @@ const bandControls = EQ_FREQUENCIES.map((frequency, index) => {
 	slider.className = "eq-slider";
 	slider.style.left = `${EQ_POINT_X[index]}px`;
 	slider.setAttribute("aria-label", name);
+	// It is drawn on its side (popup.css), so it is announced as vertical.
+	slider.setAttribute("aria-orientation", "vertical");
 
 	slider.addEventListener("input", () => {
 		const value = Number(slider.value);

@@ -426,6 +426,12 @@ input {
 	cursor: default;
 }
 
+/* Disabled (for example while starting): the curve dims like the bars do. */
+#equalizer:disabled .eq-area,
+#equalizer:disabled .eq-scale {
+	opacity: 0.4;
+}
+
 /* The frequency scale under the curve, each label centred on its band. */
 .eq-scale {
 	position: relative;
