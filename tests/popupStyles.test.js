@@ -1,0 +1,91 @@
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+// The popup's look comes from one plain stylesheet, extension/popup.css,
+// whose values are the design tokens in the root DESIGN.md. These checks read
+// the files as text; they cannot see how Chrome draws the popup.
+
+// A string, not new URL(): jsdom replaces the URL class, which node:url rejects.
+const root = join(dirname(fileURLToPath(import.meta.url)), "..", "/");
+const read = (path) => readFileSync(`${root}${path}`, "utf8");
+
+const css = read("extension/popup.css");
+
+function popupDocument() {
+	return new DOMParser().parseFromString(
+		read("extension/popup.html"),
+		"text/html",
+	);
+}
+
+// The "colors:" block of DESIGN.md's front matter, as { name: "#hex" }.
+function designColors() {
+	const block = read("DESIGN.md").match(/^colors:\n((?: {2}.+\n)+)/m)[1];
+
+	return Object.fromEntries(
+		[...block.matchAll(/^ {2}([\w-]+): "(#[0-9a-f]{6})"$/gim)].map(
+			([, name, hex]) => [name, hex.toLowerCase()],
+		),
+	);
+}
+
+describe("popup stylesheet", () => {
+	it("is linked from the popup page", () => {
+		const links = [
+			...popupDocument().querySelectorAll('link[rel="stylesheet"]'),
+		];
+
+		expect(links.map((link) => link.getAttribute("href"))).toEqual([
+			"popup.css",
+		]);
+	});
+
+	it("loads Inter from a font file inside the extension", () => {
+		const fontFaces = css.match(/@font-face\s*{[^}]*}/g) ?? [];
+
+		expect(fontFaces).toHaveLength(1);
+		expect(fontFaces[0]).toMatch(/font-family:\s*"Inter"/);
+
+		const [, file] = fontFaces[0].match(/url\("([^"]+)"\)/);
+
+		expect(file).toBe("fonts/InterVariable.woff2");
+		expect(existsSync(`${root}extension/${file}`)).toBe(true);
+		// The font's licence ships with it (SIL Open Font License).
+		expect(existsSync(`${root}extension/fonts/Inter-LICENSE.txt`)).toBe(true);
+	});
+
+	it("loads nothing from the internet", () => {
+		expect(css).not.toMatch(/@import/);
+		expect(css).not.toMatch(/url\(\s*["']?(?:https?:)?\/\//);
+
+		const page = popupDocument();
+		const remote = [...page.querySelectorAll("[href], [src]")]
+			.map((element) => element.getAttribute("href") ?? element.getAttribute("src"))
+			.filter((address) => /^(?:https?:)?\/\//.test(address));
+
+		expect(remote).toEqual([]);
+	});
+
+	it("defines every DESIGN.md colour as a CSS variable with the same value", () => {
+		const colors = designColors();
+
+		expect(Object.keys(colors).length).toBeGreaterThan(10);
+
+		for (const [name, hex] of Object.entries(colors)) {
+			const declared = css.match(
+				new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})\\s*;`),
+			);
+
+			expect(declared?.[1].toLowerCase(), `--${name}`).toBe(hex);
+		}
+	});
+
+	it("sizes the popup to a fixed 360 × 600 px", () => {
+		const body = css.match(/(?:^|\n)body\s*{([^}]*)}/)?.[1] ?? "";
+
+		expect(body).toMatch(/(?:^|;|\s)width:\s*360px/);
+		expect(body).toMatch(/(?:^|;|\s)height:\s*600px/);
+	});
+});

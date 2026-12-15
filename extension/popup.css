@@ -1,0 +1,123 @@
+/*
+ * AudioMod popup styles. The values are the design tokens in the root
+ * DESIGN.md ("The Night Orb"); keep the two in step (tests/popupStyles.test.js
+ * checks the colours). Plain CSS: the extension has no build step.
+ */
+
+/* Inter ships inside the extension (SIL Open Font License, see
+   fonts/Inter-LICENSE.txt); nothing is loaded from the internet. One variable
+   font file covers every weight. */
+@font-face {
+	font-family: "Inter";
+	font-style: normal;
+	font-weight: 100 900;
+	font-display: swap;
+	src: url("fonts/InterVariable.woff2") format("woff2");
+}
+
+:root {
+	/* Colours (DESIGN.md "colors"). */
+	--night: #05050c;
+	--indigo-glow: #5846e6;
+	--teal-glow: #3fd6c2;
+	--pool-indigo: #6856ff;
+	--text-moon: #ecebf7;
+	--value-lavender: #dcdaf0;
+	--label-mist: #b4b2cf;
+	--caption-dusk: #9d9bb8;
+	--fill-deep: #4b3fd6;
+	--fill-bright: #7a6ff5;
+	--eq-line: #b9b2ff;
+	--eq-fill: #8b7cff;
+	--dust-violet: #6f63ff;
+	--dust-lilac: #c9a8ff;
+	--pill-ink: #0e0c20;
+	--mark-white: #ffffff;
+
+	/* Shades built from those colours (DESIGN.md "Neutral"). */
+	--track: rgb(255 255 255 / 0.09);
+	--default-mark: rgb(255 255 255 / 0.4);
+	--pill-background: rgb(14 12 32 / 0.82);
+	--pill-border: rgb(255 255 255 / 0.14);
+
+	/* Type (DESIGN.md "typography"). */
+	--font: "Inter", system-ui, sans-serif;
+	--text-size: 13px;
+	--caption-size: 11px;
+
+	/* Corners (DESIGN.md "rounded"). */
+	--radius-bar: 7px;
+	--radius-bar-slim: 5px;
+	--radius-focus: 8px;
+	--radius-pill: 999px;
+
+	/* Spacing (DESIGN.md "spacing"). */
+	--space-popup: 20px;
+	--space-group: 10px;
+	--space-pool: 16px;
+	--space-row: 14px;
+	--space-label: 6px;
+	--space-inline: 12px;
+
+	/* Keyboard focus: a 2 px teal ring (DESIGN.md "Teal Is Rare"). */
+	--focus-ring: 2px solid var(--teal-glow);
+
+	color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	background: var(--night);
+}
+
+/* Chrome sizes a popup to its content, up to 800 × 600 px. A fixed size keeps
+   the popup from jumping when its content changes. */
+body {
+	width: 360px;
+	height: 600px;
+	margin: 0;
+	padding: var(--space-popup);
+	/* Until piece 4 the old layout is taller than 600 px, so it scrolls for
+	   now. The finished layout fits, and this becomes hidden. */
+	overflow-y: auto;
+	/* Indigo light from the top, faint teal from the bottom-right corner. */
+	background:
+		radial-gradient(
+			120% 60% at 50% -12%,
+			rgb(88 70 230 / 0.55) 0%,
+			rgb(88 70 230 / 0) 60%
+		),
+		radial-gradient(
+			70% 40% at 100% 105%,
+			rgb(63 214 194 / 0.18) 0%,
+			rgb(63 214 194 / 0) 70%
+		),
+		var(--night);
+	color: var(--label-mist);
+	font-family: var(--font);
+	font-size: var(--text-size);
+	font-weight: 400;
+	line-height: 1.4;
+	-webkit-font-smoothing: antialiased;
+}
+
+/* Values use tabular figures, so changing numbers don't jump. */
+output {
+	color: var(--value-lavender);
+	font-variant-numeric: tabular-nums;
+}
+
+button,
+input {
+	font: inherit;
+}
+
+:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+}
