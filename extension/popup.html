@@ -103,9 +103,58 @@
 					<output id="volume-value" for="volume">100%</output>
 				</section>
 
+				<!-- The EQ curve (DESIGN.md "Equalizer curve"). The drawing is for
+				     the eyes only; each point is a real range input laid over its
+				     column (#eq-bands, filled by popup.js), so the keyboard and
+				     screen readers use the sliders. -->
 				<fieldset id="equalizer" class="group" disabled>
 					<legend>Equalizer</legend>
-					<div id="eq-bands"></div>
+					<span class="eq-range caption" aria-hidden="true">±12 dB</span>
+
+					<div class="eq-area">
+						<svg
+							id="eq-curve"
+							viewBox="0 0 296 140"
+							width="296"
+							height="140"
+							aria-hidden="true"
+						>
+							<defs>
+								<linearGradient id="eq-fill-gradient" x1="0" y1="0" x2="0" y2="1">
+									<stop offset="0" stop-color="#8b7cff" stop-opacity="0.55" />
+									<stop offset="1" stop-color="#8b7cff" stop-opacity="0" />
+								</linearGradient>
+							</defs>
+							<g class="eq-band-lines">
+								<line x1="12" y1="6" x2="12" y2="134" />
+								<line x1="66.4" y1="6" x2="66.4" y2="134" />
+								<line x1="120.8" y1="6" x2="120.8" y2="134" />
+								<line x1="175.2" y1="6" x2="175.2" y2="134" />
+								<line x1="229.6" y1="6" x2="229.6" y2="134" />
+								<line x1="284" y1="6" x2="284" y2="134" />
+							</g>
+							<line class="eq-zero" x1="0" y1="70" x2="296" y2="70" />
+							<path id="eq-fill" fill="url(#eq-fill-gradient)" d="" />
+							<path id="eq-line" d="" />
+							<circle class="eq-point" cx="12" cy="70" r="5" />
+							<circle class="eq-point" cx="66.4" cy="70" r="5" />
+							<circle class="eq-point" cx="120.8" cy="70" r="5" />
+							<circle class="eq-point" cx="175.2" cy="70" r="5" />
+							<circle class="eq-point" cx="229.6" cy="70" r="5" />
+							<circle class="eq-point" cx="284" cy="70" r="5" />
+						</svg>
+
+						<div id="eq-bands"></div>
+					</div>
+
+					<div class="eq-scale caption" aria-hidden="true">
+						<span style="left: 12px">60</span>
+						<span style="left: 66.4px">150</span>
+						<span style="left: 120.8px">400</span>
+						<span style="left: 175.2px">1k</span>
+						<span style="left: 229.6px">2.4k</span>
+						<span style="left: 284px">15k</span>
+					</div>
 				</fieldset>
 			</div>
 		</main>

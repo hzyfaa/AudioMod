@@ -171,7 +171,7 @@ Flat. There are no shadows and no borders around groups. Depth comes only from l
 - The message pill is a full capsule (999 px radius). The focus outline on text buttons has an 8 px radius.
 - Light pools are ellipses with no edge at all (a radial gradient that reaches 0% inside the group's box).
 - The orb is round; its button is a 120 px circle and its drawing can reach about 141 px across at full reverb.
-- The EQ curve is a smooth monotone curve (Fritsch–Carlson) through the six band points: it passes through every point without overshooting it. Points are 5 px white dots.
+- The EQ curve is a smooth monotone curve (Fritsch–Carlson) through the six band points: it passes through every point without overshooting it. Points are white dots with a 5 px radius (10 px across).
 
 ## Components
 
@@ -197,7 +197,7 @@ Flat. There are no shadows and no borders around groups. Depth comes only from l
 
 ### Equalizer curve
 *One curve through six points, filled underneath.*
-- 296 × 140 px area; faint vertical band lines (white at 6%), a dashed 0 dB line (white at 18%, dashes 3 and 4 px); the curve in EQ Line, 2.5 px; EQ Fill below it; six 5 px white points.
+- 296 × 140 px area; faint vertical band lines (white at 6%), a dashed 0 dB line (white at 18%, dashes 3 and 4 px); the curve in EQ Line, 2.5 px; EQ Fill below it; six white points, 5 px radius.
 - ±12 dB range; bands 60 Hz, 150 Hz, 400 Hz, 1 kHz, 2.4 kHz, 15 kHz.
 - No value bubble while dragging; the point being dragged or focused gets a soft halo. Each point is a real slider underneath for the keyboard and screen readers, with `aria-valuetext` such as "2.4 kHz, +2 dB".
 

@@ -1,5 +1,6 @@
 import { EQ_FREQUENCIES } from "./equalizer.js";
 import { emptyAudioState, emptyMediaState } from "./emptyState.js";
+import { EQ_POINT_X, eqCurve } from "./eqCurve.js";
 import { createOrb } from "./orb.js";
 
 const popupRoot = document.querySelector("#popup");
@@ -11,6 +12,9 @@ const volumeValue = document.querySelector("#volume-value");
 const statusText = document.querySelector("#status");
 const equalizerControls = document.querySelector("#equalizer");
 const bandsContainer = document.querySelector("#eq-bands");
+const eqLine = document.querySelector("#eq-line");
+const eqFill = document.querySelector("#eq-fill");
+const eqPoints = [...document.querySelectorAll("#eq-curve .eq-point")];
 const reverbSlider = document.querySelector("#reverb");
 const reverbValue = document.querySelector("#reverb-value");
 const resetButton = document.querySelector("#reset");
@@ -66,11 +70,14 @@ function showSpeed() {
 	showValue(speedSlider, speedValue, text, `${text} times`);
 }
 
+// Each EQ point is a real range input over its column of the curve, so the
+// keyboard and screen readers work ("2.4 kHz, +2 dB"). popup.css turns it on
+// its side and hides all of it except the thumb, which sits on the drawn
+// point; there is no value bubble.
 const bandControls = EQ_FREQUENCIES.map((frequency, index) => {
-	const row = document.createElement("p");
-	const label = document.createElement("label");
 	const slider = document.createElement("input");
-	const output = document.createElement("output");
+	const name =
+		frequency >= 1000 ? `${frequency / 1000} kHz` : `${frequency} Hz`;
 
 	slider.id = `eq-${index}`;
 	slider.type = "range";
@@ -78,32 +85,44 @@ const bandControls = EQ_FREQUENCIES.map((frequency, index) => {
 	slider.max = "12";
 	slider.step = "1";
 	slider.value = "0";
-	slider.setAttribute("aria-valuetext", "0 dB");
-
-	label.htmlFor = slider.id;
-	label.textContent =
-		frequency >= 1000 ? `${frequency / 1000} kHz` : `${frequency} Hz`;
-
-	output.setAttribute("for", slider.id);
-	output.value = "0 dB";
+	slider.className = "eq-slider";
+	slider.style.left = `${EQ_POINT_X[index]}px`;
+	slider.setAttribute("aria-label", name);
 
 	slider.addEventListener("input", () => {
 		const value = Number(slider.value);
 
-		output.value = formatGain(value);
-		slider.setAttribute("aria-valuetext", formatGain(value));
+		showBand(index);
+		drawEqCurve();
 
 		void request("eq", { index, value }).catch((error) => {
 			statusText.textContent = error.message;
 		});
 	});
 
-	row.append(label, document.createElement("br"), slider, output);
+	bandsContainer.append(slider);
 
-	bandsContainer.append(row);
-
-	return { slider, output };
+	return { slider, name };
 });
+
+function showBand(index) {
+	const { slider, name } = bandControls[index];
+	slider.setAttribute("aria-valuetext", `${name}, ${formatGain(Number(slider.value))}`);
+}
+
+// Redraws the curve, its fill and the six points from the sliders' values.
+function drawEqCurve() {
+	const curve = eqCurve(bandControls.map(({ slider }) => Number(slider.value)));
+
+	eqLine.setAttribute("d", curve.line);
+	eqFill.setAttribute("d", curve.fill);
+	curve.points.forEach((point, index) => {
+		eqPoints[index].setAttribute("cy", String(point.y));
+	});
+}
+
+bandControls.forEach((_, index) => showBand(index));
+drawEqCurve();
 
 function orbState() {
 	if (pendingCommand === "start") return "starting";
@@ -194,13 +213,11 @@ function render(state) {
 		statusText.textContent = state.warning;
 	}
 
-	bandControls.forEach(({ slider, output }, index) => {
-		const value = state.eq[index];
-
-		slider.value = String(value);
-		output.value = formatGain(value);
-		slider.setAttribute("aria-valuetext", formatGain(value));
+	bandControls.forEach(({ slider }, index) => {
+		slider.value = String(state.eq[index]);
+		showBand(index);
 	});
+	drawEqCurve();
 
 	if (firstRender) {
 		// The first state shows at once: a popup reopened on a running tab

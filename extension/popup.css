@@ -311,9 +311,12 @@ input {
 	pointer-events: none;
 }
 
-/* Equalizer: until piece 6 draws the curve, the six bands sit in a compact
-   grid of three columns. */
+/* ---- Equalizer curve (DESIGN.md "Equalizer curve") ----
+   A 296 × 140 px drawing (4 px wider than the group's content on each side,
+   as in the design) with a real range input over each point. */
+
 #equalizer {
+	position: relative;
 	min-width: 0;
 	border: 0;
 	padding: 14px var(--space-pool);
@@ -321,37 +324,121 @@ input {
 
 #equalizer legend {
 	float: left;
-	width: 100%;
 	margin-bottom: 8px;
 	padding: 0;
 }
 
-#eq-bands {
+.eq-range {
+	float: right;
+	margin: 1px 0 0;
+}
+
+.eq-area {
+	position: relative;
 	clear: both;
-	display: grid;
-	grid-template-columns: repeat(3, 1fr);
-	gap: 8px var(--space-inline);
+	width: 296px;
+	height: 140px;
+	margin: 0 -4px;
 }
 
-#eq-bands p {
-	display: grid;
-	grid-template-columns: 1fr auto;
+#eq-curve {
+	display: block;
+	overflow: visible;
+}
+
+.eq-band-lines line {
+	stroke: rgb(255 255 255 / 0.06);
+}
+
+.eq-zero {
+	stroke: rgb(255 255 255 / 0.18);
+	stroke-dasharray: 3 4;
+}
+
+#eq-line {
+	fill: none;
+	stroke: var(--eq-line);
+	stroke-width: 2.5;
+}
+
+.eq-point {
+	fill: var(--mark-white);
+}
+
+/* The point sliders: each is a 140 × 44 px range input turned on its side
+   (its low end at the bottom) and centred on its column, so dragging up and
+   down moves the point and the arrow keys work. Its 24 px thumb travels from
+   y = 12 to y = 128, exactly where the drawn point goes for ±12 dB. Only the
+   thumb is ever visible: a soft halo while dragged, plus the teal ring for
+   keyboard focus. A rotation is used instead of a vertical range input,
+   which needs Chrome 124; the manifest allows Chrome 116. */
+#eq-bands {
+	position: absolute;
+	inset: 0;
+}
+
+.eq-slider {
+	-webkit-appearance: none;
+	appearance: none;
+	position: absolute;
+	top: 70px;
+	width: 140px;
+	height: 44px;
 	margin: 0;
-	font-size: var(--caption-size);
+	background: transparent;
+	cursor: pointer;
+	transform: translate(-50%, -50%) rotate(-90deg);
 }
 
-#eq-bands label {
-	color: var(--caption-dusk);
+.eq-slider::-webkit-slider-runnable-track {
+	height: 100%;
+	background: transparent;
 }
 
-#eq-bands br {
-	display: none;
+.eq-slider::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	width: 24px;
+	height: 24px;
+	margin-top: 10px;
+	border-radius: 50%;
+	background: transparent;
 }
 
-#eq-bands input {
-	grid-column: 1 / -1;
-	width: 100%;
-	margin: 4px 0 0;
+.eq-slider:active::-webkit-slider-thumb,
+.eq-slider:focus-visible::-webkit-slider-thumb {
+	background: radial-gradient(
+		circle,
+		rgb(185 178 255 / 0.4) 0%,
+		rgb(185 178 255 / 0) 70%
+	);
+}
+
+/* Keyboard focus: the teal ring goes round the point, not the whole column. */
+.eq-slider:focus-visible {
+	outline: none;
+}
+
+.eq-slider:focus-visible::-webkit-slider-thumb {
+	box-shadow: 0 0 0 2px var(--teal-glow);
+}
+
+.eq-slider:disabled {
+	cursor: default;
+}
+
+/* The frequency scale under the curve, each label centred on its band. */
+.eq-scale {
+	position: relative;
+	width: 296px;
+	height: 14px;
+	margin: 6px -4px 0;
+	font-variant-numeric: tabular-nums;
+}
+
+.eq-scale span {
+	position: absolute;
+	top: 0;
+	transform: translateX(-50%);
 }
 
 /* ---- Off and on (DESIGN.md "Popup states" and "Motion") ----

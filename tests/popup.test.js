@@ -1,6 +1,7 @@
 import html from "../extension/popup.html?raw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, waitFor } from "@testing-library/react";
+import { eqCurve } from "../extension/eqCurve.js";
 
 const TAB_ID = 42;
 
@@ -574,5 +575,67 @@ describe("popup sliders", () => {
 		await showInactiveTab();
 
 		expect(document.activeElement).toBe(document.querySelector("#orb"));
+	});
+});
+
+describe("popup equalizer curve", () => {
+	const BANDS = ["60 Hz", "150 Hz", "400 Hz", "1 kHz", "2.4 kHz", "15 kHz"];
+	const line = () => document.querySelector("#eq-line").getAttribute("d");
+	const fillArea = () => document.querySelector("#eq-fill").getAttribute("d");
+	const points = () => [...document.querySelectorAll("#eq-curve .eq-point")];
+
+	it("makes each point a real slider named by its band, with no value bubble", () => {
+		BANDS.forEach((band, index) => {
+			const point = document.querySelector(`#eq-${index}`);
+
+			expect(point.type).toBe("range");
+			expect([point.min, point.max, point.step]).toEqual(["-12", "12", "1"]);
+			expect(point.getAttribute("aria-label")).toBe(band);
+			expect(point.getAttribute("aria-valuetext")).toBe(`${band}, 0 dB`);
+		});
+
+		expect(document.querySelectorAll("#equalizer output")).toHaveLength(0);
+		expect(points()).toHaveLength(6);
+	});
+
+	it("draws this tab's EQ when the popup shows it", async () => {
+		state = { ...state, eq: [3, 1, 0, -1, 2, 4] };
+
+		const onMessage = chrome.runtime.onMessage.addListener.mock.calls[0][0];
+		onMessage({ target: "background", type: "ended", tabId: TAB_ID });
+
+		const expected = eqCurve([3, 1, 0, -1, 2, 4]);
+
+		await waitFor(() => {
+			expect(line()).toBe(expected.line);
+		});
+		expect(fillArea()).toBe(expected.fill);
+		expect(document.querySelector("#eq-0").getAttribute("aria-valuetext")).toBe(
+			"60 Hz, +3 dB",
+		);
+	});
+
+	it("moves the point and redraws the curve while a point is dragged", async () => {
+		fireEvent.input(document.querySelector("#eq-4"), {
+			target: { value: "2" },
+		});
+
+		const expected = eqCurve([0, 0, 0, 0, 2, 0]);
+
+		expect(line()).toBe(expected.line);
+		expect(points()[4].getAttribute("cy")).toBe(String(expected.points[4].y));
+		expect(document.querySelector("#eq-4").getAttribute("aria-valuetext")).toBe(
+			"2.4 kHz, +2 dB",
+		);
+
+		await waitFor(() => {
+			expect(request).toHaveBeenCalledWith({
+				target: "background",
+				type: "eq",
+				tabId: TAB_ID,
+				index: 4,
+				value: 2,
+			});
+		});
 	});
 });
