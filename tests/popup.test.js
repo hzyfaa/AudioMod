@@ -137,21 +137,21 @@ describe("popup playback controls", () => {
 		const onMessage = chrome.runtime.onMessage.addListener.mock.calls[0][0];
 		onMessage({ target: "background", type: "ended", tabId: TAB_ID });
 
-		const start = document.querySelector("#start");
+		const orb = document.querySelector("#orb");
 
 		await waitFor(() => {
-			expect(start.disabled).toBe(false);
+			expect(orb.dataset.state).toBe("off");
 		});
 
-		expect(start.textContent).toBe("Start on this tab");
+		expect(orb.getAttribute("aria-label")).toBe("Start AudioMod on this tab");
+		expect(orb.getAttribute("aria-disabled")).toBe("false");
 		expect(document.querySelector("#volume").disabled).toBe(true);
-		expect(document.querySelector("#stop").disabled).toBe(true);
 		expect(document.querySelector("#speed").disabled).toBe(true);
 		expect(document.querySelector("#status").textContent).toBe(
-			"Ready. Start on a tab that is playing audio.",
+			"AudioMod is off for this tab",
 		);
 
-		fireEvent.click(start);
+		fireEvent.click(orb);
 
 		await waitFor(() => {
 			expect(request).toHaveBeenCalledWith({
@@ -177,9 +177,9 @@ describe("popup playback controls", () => {
 		const onMessage = chrome.runtime.onMessage.addListener.mock.calls[0][0];
 		onMessage({ target: "background", type: "ended", tabId: TAB_ID });
 
-		// Start is enabled once the popup has rendered the inactive state.
+		// The orb shows "off" once the popup has rendered the inactive state.
 		await waitFor(() => {
-			expect(document.querySelector("#start").disabled).toBe(false);
+			expect(document.querySelector("#orb").dataset.state).toBe("off");
 		});
 
 		const value = (selector) => document.querySelector(selector).value;
@@ -211,5 +211,152 @@ describe("popup playback controls", () => {
 		await waitFor(() => {
 			expect(request).toHaveBeenCalledTimes(callsBefore + 1);
 		});
+	});
+});
+
+// A response the test hands back later, to look at the popup mid-command.
+function deferredResponse() {
+	let finish;
+
+	request.mockImplementationOnce(
+		() =>
+			new Promise((resolve) => {
+				finish = resolve;
+			}),
+	);
+
+	return (response) => finish({ ...response });
+}
+
+function requestsOfType(type) {
+	return request.mock.calls.filter(([message]) => message.type === type);
+}
+
+async function showInactiveTab() {
+	state = { ...state, active: false };
+
+	const onMessage = chrome.runtime.onMessage.addListener.mock.calls[0][0];
+	onMessage({ target: "background", type: "ended", tabId: TAB_ID });
+
+	await waitFor(() => {
+		expect(document.querySelector("#orb").dataset.state).toBe("off");
+	});
+}
+
+describe("popup orb button", () => {
+	it("is the only Start/Stop button, named for what a press will do", async () => {
+		const orb = document.querySelector("#orb");
+
+		expect(document.querySelector("#start")).toBeNull();
+		expect(document.querySelector("#stop")).toBeNull();
+		expect(orb.tagName).toBe("BUTTON");
+		expect(orb.dataset.state).toBe("on");
+		expect(orb.getAttribute("aria-label")).toBe("Stop AudioMod on this tab");
+		expect(document.querySelector("#status").textContent).toBe(
+			"AudioMod is on for this tab",
+		);
+
+		fireEvent.click(orb);
+
+		await waitFor(() => {
+			expect(request).toHaveBeenCalledWith({
+				target: "background",
+				type: "stop",
+				tabId: TAB_ID,
+			});
+		});
+	});
+
+	it("shows that it is starting, and ignores more presses until done", async () => {
+		await showInactiveTab();
+
+		const orb = document.querySelector("#orb");
+		const finish = deferredResponse();
+
+		fireEvent.click(orb);
+
+		expect(orb.dataset.state).toBe("starting");
+		expect(orb.getAttribute("aria-disabled")).toBe("true");
+		expect(document.querySelector("#status").textContent).toBe(
+			"Starting AudioMod on this tab",
+		);
+
+		fireEvent.click(orb);
+		expect(requestsOfType("start")).toHaveLength(1);
+
+		finish({ ...state, active: true });
+
+		await waitFor(() => {
+			expect(orb.dataset.state).toBe("on");
+		});
+
+		expect(orb.getAttribute("aria-disabled")).toBe("false");
+		expect(orb.getAttribute("aria-label")).toBe("Stop AudioMod on this tab");
+		expect(document.querySelector("#status").textContent).toBe(
+			"AudioMod is on for this tab",
+		);
+	});
+
+	it("shows that it is stopping, then shows off", async () => {
+		const orb = document.querySelector("#orb");
+		const finish = deferredResponse();
+
+		fireEvent.click(orb);
+
+		expect(orb.dataset.state).toBe("stopping");
+		expect(document.querySelector("#status").textContent).toBe(
+			"Stopping AudioMod",
+		);
+
+		finish({ ...state, active: false });
+
+		await waitFor(() => {
+			expect(orb.dataset.state).toBe("off");
+		});
+
+		expect(orb.getAttribute("aria-label")).toBe("Start AudioMod on this tab");
+	});
+
+	it("keeps keyboard focus on the orb through Start and Stop", async () => {
+		const orb = document.querySelector("#orb");
+		orb.focus();
+
+		const finish = deferredResponse();
+		fireEvent.click(orb);
+
+		// Busy, but never disabled: a disabled button would drop the focus.
+		expect(orb.disabled).toBe(false);
+		expect(document.activeElement).toBe(orb);
+
+		finish({ ...state, active: false });
+
+		await waitFor(() => {
+			expect(orb.dataset.state).toBe("off");
+		});
+
+		expect(document.activeElement).toBe(orb);
+	});
+
+	it("keeps keyboard focus on Reset while it resets", async () => {
+		const reset = document.querySelector("#reset");
+		reset.focus();
+
+		const finish = deferredResponse();
+		fireEvent.click(reset);
+
+		expect(reset.disabled).toBe(false);
+		expect(reset.getAttribute("aria-disabled")).toBe("true");
+		expect(document.activeElement).toBe(reset);
+
+		fireEvent.click(reset);
+		expect(requestsOfType("reset")).toHaveLength(1);
+
+		finish(state);
+
+		await waitFor(() => {
+			expect(reset.getAttribute("aria-disabled")).toBe("false");
+		});
+
+		expect(document.activeElement).toBe(reset);
 	});
 });

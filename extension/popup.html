@@ -8,10 +8,18 @@
 	<body>
 		<h1>AudioMod</h1>
 
+		<!-- The orb is the only Start/Stop button. It has no text or icon; its
+		     name says what a press will do, and data-state drives its look. -->
+		<button
+			id="orb"
+			type="button"
+			aria-label="Start AudioMod on this tab"
+			aria-disabled="true"
+			data-state="off"
+		></button>
+
 		<p id="status" role="status">Loading…</p>
 
-		<button id="start" type="button" disabled>Start on this tab</button>
-		<button id="stop" type="button" disabled>Stop processing</button>
 		<button id="reset" type="button" disabled>Reset effects</button>
 
 		<fieldset>

@@ -1,8 +1,7 @@
 import { EQ_FREQUENCIES } from "./equalizer.js";
 import { emptyAudioState, emptyMediaState } from "./emptyState.js";
 
-const startButton = document.querySelector("#start");
-const stopButton = document.querySelector("#stop");
+const orb = document.querySelector("#orb");
 const volumeSlider = document.querySelector("#volume");
 const volumeValue = document.querySelector("#volume-value");
 const statusText = document.querySelector("#status");
@@ -21,6 +20,15 @@ let tabId = null;
 let speedAvailable = false;
 let active = false;
 let busy = true;
+// The start or stop command in flight, if any: the orb shows it.
+let pendingCommand = null;
+
+const STATUS = {
+	off: "AudioMod is off for this tab",
+	on: "AudioMod is on for this tab",
+	start: "Starting AudioMod on this tab",
+	stop: "Stopping AudioMod",
+};
 
 function formatGain(value) {
 	return `${value > 0 ? "+" : ""}${value} dB`;
@@ -65,10 +73,25 @@ const bandControls = EQ_FREQUENCIES.map((frequency, index) => {
 	return { slider, output };
 });
 
+function orbState() {
+	if (pendingCommand === "start") return "starting";
+	if (pendingCommand === "stop") return "stopping";
+	return active ? "on" : "off";
+}
+
 function updateControls() {
-	startButton.disabled = busy || active;
-	stopButton.disabled = busy || !active;
-	resetButton.disabled = busy || !active;
+	// The buttons are never disabled while busy, only marked busy
+	// (aria-disabled) and their presses ignored: disabling the focused button
+	// would drop the keyboard focus.
+	orb.dataset.state = orbState();
+	orb.setAttribute(
+		"aria-label",
+		active ? "Stop AudioMod on this tab" : "Start AudioMod on this tab",
+	);
+	orb.setAttribute("aria-disabled", String(busy));
+
+	resetButton.disabled = !active;
+	resetButton.setAttribute("aria-disabled", String(busy));
 
 	volumeSlider.disabled = busy || !active;
 	reverbSlider.disabled = busy || !active;
@@ -97,9 +120,7 @@ function render(state) {
 	speedValue.value = `${state.speed.toFixed(2)}×`;
 	speedNote.textContent = state.speedMessage;
 
-	statusText.textContent = active
-		? `Processing this tab: ${state.tabTitle ?? "Untitled"}`
-		: "Ready. Start on a tab that is playing audio.";
+	statusText.textContent = active ? STATUS.on : STATUS.off;
 
 	if (state.warning) {
 		statusText.textContent = state.warning;
@@ -132,6 +153,12 @@ async function request(type, extra = {}) {
 
 async function runCommand(type, extra = {}) {
 	busy = true;
+
+	if (type === "start" || type === "stop") {
+		pendingCommand = type;
+		statusText.textContent = STATUS[type];
+	}
+
 	updateControls();
 
 	try {
@@ -146,16 +173,15 @@ async function runCommand(type, extra = {}) {
 		statusText.textContent = error.message;
 	} finally {
 		busy = false;
+		pendingCommand = null;
 		updateControls();
 	}
 }
 
-startButton.addEventListener("click", () => {
-	void runCommand("start");
-});
+orb.addEventListener("click", () => {
+	if (busy) return;
 
-stopButton.addEventListener("click", () => {
-	void runCommand("stop");
+	void runCommand(active ? "stop" : "start");
 });
 
 volumeSlider.addEventListener("input", () => {
@@ -177,6 +203,8 @@ reverbSlider.addEventListener("input", () => {
 });
 
 resetButton.addEventListener("click", () => {
+	if (busy) return;
+
 	void runCommand("reset");
 });
 

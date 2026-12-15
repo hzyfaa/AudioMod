@@ -121,3 +121,72 @@ input {
 	outline: var(--focus-ring);
 	outline-offset: 2px;
 }
+
+/* The orb: the only Start/Stop button (DESIGN.md "Orb"). A 120 px round
+   button with no text or icon. Until piece 3 draws the dust on a canvas,
+   a simple sphere stands in: small and grey-lavender when off, larger and
+   indigo-lit when on, changing over the start and stop times. */
+#orb {
+	position: relative;
+	display: block;
+	width: 120px;
+	height: 120px;
+	margin: 0 auto;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	cursor: pointer;
+	transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+#orb::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	margin: auto;
+	width: 52px;
+	height: 52px;
+	border-radius: 50%;
+	background: radial-gradient(
+		circle at 35% 30%,
+		#e0deff 0%,
+		#8f8daa 45%,
+		#2a2840 100%
+	);
+	transition:
+		width 0.7s ease,
+		height 0.7s ease,
+		background 0.7s ease,
+		box-shadow 0.7s ease;
+}
+
+#orb[data-state="starting"]::before,
+#orb[data-state="on"]::before {
+	width: 84px;
+	height: 84px;
+	background: radial-gradient(
+		circle at 40% 35%,
+		var(--eq-line) 0%,
+		var(--dust-violet) 45%,
+		var(--fill-deep) 80%,
+		rgb(63 214 194 / 0.6) 100%
+	);
+	box-shadow: 0 0 40px rgb(88 70 230 / 0.6);
+	transition-duration: 0.9s;
+}
+
+#orb:hover,
+#orb:focus-visible {
+	transform: scale(1.07);
+}
+
+#orb:focus-visible {
+	outline-offset: 4px;
+}
+
+/* Busy (a command is running): presses are ignored, focus stays. */
+#orb[aria-disabled="true"],
+#reset[aria-disabled="true"] {
+	cursor: progress;
+}
