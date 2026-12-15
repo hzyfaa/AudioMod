@@ -204,7 +204,7 @@ describe("popup playback controls", () => {
 		expect(value("#eq-0")).toBe("0");
 		expect(value("#eq-5")).toBe("0");
 		expect(value("#speed")).toBe("1");
-		expect(value("#speed-value")).toBe("1.00×");
+		expect(value("#speed-value")).toBe("1.00");
 		expect(document.querySelector("#speed-note").textContent).toBe(
 			"Start AudioMod to change this tab's playback speed.",
 		);
@@ -503,5 +503,76 @@ describe("popup orb-first layout", () => {
 
 		expect(popup().dataset.ui).toBe("off");
 		expect(controls().hasAttribute("inert")).toBe(true);
+	});
+});
+
+describe("popup sliders", () => {
+	const slider = (id) => document.querySelector(`#${id}`);
+	const valueText = (id) => slider(id).getAttribute("aria-valuetext");
+	const fill = (id) => slider(id).style.getPropertyValue("--p");
+
+	it("tells screen readers each value with its unit, and shows speed without ×", () => {
+		expect(valueText("speed")).toBe("1.25 times");
+		expect(valueText("reverb")).toBe("0%");
+		expect(valueText("volume")).toBe("100%");
+		expect(document.querySelector("#speed-value").value).toBe("1.25");
+
+		fireEvent.input(slider("reverb"), { target: { value: "45" } });
+		fireEvent.input(slider("volume"), { target: { value: "150" } });
+		fireEvent.input(slider("speed"), { target: { value: "0.75" } });
+
+		expect(valueText("reverb")).toBe("45%");
+		expect(valueText("volume")).toBe("150%");
+		expect(valueText("speed")).toBe("0.75 times");
+		expect(document.querySelector("#speed-value").value).toBe("0.75");
+	});
+
+	it("draws each bar filled up to its value", () => {
+		// --p is the filled share of the bar, from 0 to 1.
+		expect(fill("speed")).toBe("0.5");
+		expect(fill("reverb")).toBe("0");
+		expect(fill("volume")).toBe("0.5");
+
+		fireEvent.input(slider("reverb"), { target: { value: "45" } });
+		expect(fill("reverb")).toBe("0.45");
+	});
+
+	it("applies speed while dragging, without locking the other sliders or losing focus", async () => {
+		const speed = slider("speed");
+		speed.focus();
+
+		const finish = deferredResponse();
+		fireEvent.input(speed, { target: { value: "0.9" } });
+
+		expect(requestsOfType("speed").at(-1)[0].value).toBe(0.9);
+		expect(speed.disabled).toBe(false);
+		expect(slider("volume").disabled).toBe(false);
+		expect(slider("reverb").disabled).toBe(false);
+		expect(document.activeElement).toBe(speed);
+
+		// Further steps while one is applying: only the latest is sent next.
+		fireEvent.input(speed, { target: { value: "0.8" } });
+		fireEvent.input(speed, { target: { value: "0.7" } });
+		expect(requestsOfType("speed")).toHaveLength(1);
+
+		finish({ ...state, speed: 0.9 });
+
+		await waitFor(() => {
+			expect(requestsOfType("speed")).toHaveLength(2);
+		});
+		expect(requestsOfType("speed")[1][0].value).toBe(0.7);
+
+		await waitFor(() => {
+			expect(speed.value).toBe("0.7");
+		});
+		expect(document.activeElement).toBe(speed);
+	});
+
+	it("moves focus to the orb when the controls go away with focus inside them", async () => {
+		slider("volume").focus();
+
+		await showInactiveTab();
+
+		expect(document.activeElement).toBe(document.querySelector("#orb"));
 	});
 });

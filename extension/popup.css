@@ -221,12 +221,6 @@ input {
 	margin: 0 0 var(--space-label);
 }
 
-.slider input[type="range"] {
-	display: block;
-	width: 100%;
-	margin: 0;
-}
-
 #speed-note {
 	text-align: left;
 }
@@ -240,13 +234,81 @@ input {
 	padding: 12px var(--space-pool);
 }
 
-.volume-row input[type="range"] {
-	width: 100%;
-	margin: 0;
-}
-
 .volume-row output {
 	text-align: right;
+}
+
+/* ---- Slim bar sliders (DESIGN.md "Sliders") ----
+   A real range input drawn as a slim bar: the fill is the value, with a 3 px
+   white end mark as the thumb. The input is 24 px tall, so it is easy to grab
+   (WCAG 2.5.8); the bar is drawn 14 px tall inside it (10 px for volume).
+   popup.js sets --p (the filled share, 0 to 1); --mark places the 1 px
+   default mark (1.00 on speed, 100% on volume). Chrome only, like the
+   extension: the bar is styled through its -webkit- parts. */
+
+.bar {
+	--bar-height: 14px;
+	--bar-radius: var(--radius-bar);
+	--thumb: 3px;
+
+	position: relative;
+}
+
+.bar.slim {
+	--bar-height: 10px;
+	--bar-radius: var(--radius-bar-slim);
+}
+
+.bar input[type="range"] {
+	/* The thumb's centre, where the fill ends. Worked out here, where popup.js
+	   sets --p (a custom property is resolved where it is declared). */
+	--fill-end: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--p, 0));
+
+	-webkit-appearance: none;
+	appearance: none;
+	display: block;
+	width: 100%;
+	height: 24px;
+	margin: 0;
+	background: transparent;
+	cursor: pointer;
+}
+
+.bar input[type="range"]::-webkit-slider-runnable-track {
+	height: var(--bar-height);
+	border-radius: var(--bar-radius);
+	background: linear-gradient(
+		90deg,
+		var(--fill-deep) 0%,
+		var(--fill-bright) var(--fill-end),
+		var(--track) var(--fill-end)
+	);
+}
+
+.bar input[type="range"]::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	width: var(--thumb);
+	height: var(--bar-height);
+	border-radius: 2px;
+	background: var(--mark-white);
+}
+
+.bar input[type="range"]:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+/* The default mark: 1 px, reaching 3 px above and below the bar. */
+.bar[data-mark]::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--mark));
+	width: 1px;
+	height: calc(var(--bar-height) + 6px);
+	background: var(--default-mark);
+	transform: translate(-50%, -50%);
+	pointer-events: none;
 }
 
 /* Equalizer: until piece 6 draws the curve, the six bands sit in a compact

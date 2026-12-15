@@ -44,19 +44,22 @@
 					<div class="slider">
 						<p class="slider-head">
 							<label for="speed">Speed</label>
-							<output id="speed-value" for="speed">1.00×</output>
+							<output id="speed-value" for="speed">1.00</output>
 						</p>
 
-						<input
-							id="speed"
-							type="range"
-							min="0.5"
-							max="2"
-							step="0.05"
-							value="1"
-							disabled
-							aria-describedby="speed-note"
-						/>
+						<!-- --mark: where the default mark sits, as a share of the bar (1.00 of 0.5–2). -->
+						<div class="bar" data-mark style="--mark: 0.3333">
+							<input
+								id="speed"
+								type="range"
+								min="0.5"
+								max="2"
+								step="0.05"
+								value="1"
+								disabled
+								aria-describedby="speed-note"
+							/>
+						</div>
 
 						<p id="speed-note" class="caption" role="status"></p>
 					</div>
@@ -67,30 +70,35 @@
 							<output id="reverb-value" for="reverb">0%</output>
 						</p>
 
-						<input
-							id="reverb"
-							type="range"
-							min="0"
-							max="100"
-							step="1"
-							value="0"
-							disabled
-						/>
+						<div class="bar">
+							<input
+								id="reverb"
+								type="range"
+								min="0"
+								max="100"
+								step="1"
+								value="0"
+								disabled
+							/>
+						</div>
 					</div>
 				</section>
 
 				<section class="group volume-row" aria-label="Volume">
 					<label for="volume">Volume</label>
 
-					<input
-						id="volume"
-						type="range"
-						min="0"
-						max="200"
-						step="1"
-						value="100"
-						disabled
-					/>
+					<!-- --mark: where the default mark sits, as a share of the bar (100% of 0–200%). -->
+					<div class="bar slim" data-mark style="--mark: 0.5">
+						<input
+							id="volume"
+							type="range"
+							min="0"
+							max="200"
+							step="1"
+							value="100"
+							disabled
+						/>
+					</div>
 
 					<output id="volume-value" for="volume">100%</output>
 				</section>

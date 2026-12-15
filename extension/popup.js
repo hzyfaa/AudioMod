@@ -43,6 +43,29 @@ function formatGain(value) {
 	return `${value > 0 ? "+" : ""}${value} dB`;
 }
 
+// Shows a slider's value: the number beside it, the same with its unit for
+// screen readers (aria-valuetext), and the bar's fill (--p, 0 to 1, read by
+// popup.css).
+function showValue(slider, output, text, spokenText) {
+	const min = Number(slider.min);
+	const share = (Number(slider.value) - min) / (Number(slider.max) - min);
+
+	output.value = text;
+	slider.setAttribute("aria-valuetext", spokenText);
+	slider.style.setProperty("--p", String(Number(share.toFixed(4))));
+}
+
+function showPercent(slider, output) {
+	const text = `${slider.value}%`;
+	showValue(slider, output, text, text);
+}
+
+// Speed shows a bare number ("0.85", no "×"); screen readers hear "0.85 times".
+function showSpeed() {
+	const text = Number(speedSlider.value).toFixed(2);
+	showValue(speedSlider, speedValue, text, `${text} times`);
+}
+
 const bandControls = EQ_FREQUENCIES.map((frequency, index) => {
 	const row = document.createElement("p");
 	const label = document.createElement("label");
@@ -120,8 +143,16 @@ function updateControls() {
 	resetButton.setAttribute("aria-disabled", String(busy));
 
 	// Off: only the orb. inert takes the hidden parts out of Tab order and
-	// away from screen readers; popup.css animates the change.
+	// away from screen readers; popup.css animates the change. If the keyboard
+	// focus is in a part about to be hidden, it moves to the orb first, so it
+	// doesn't fall back to the page.
 	const shown = controlsShown();
+	const focused = document.activeElement;
+
+	if (!shown && (controls.contains(focused) || focused === resetButton)) {
+		orb.focus();
+	}
+
 	popupRoot.dataset.ui = shown ? "on" : "off";
 	controls.toggleAttribute("inert", !shown);
 	resetButton.toggleAttribute("inert", !shown);
@@ -142,10 +173,10 @@ function render(state) {
 	}
 
 	volumeSlider.value = String(state.volume);
-	volumeValue.value = `${state.volume}%`;
+	showPercent(volumeSlider, volumeValue);
 
 	reverbSlider.value = String(state.reverb);
-	reverbValue.value = `${state.reverb}%`;
+	showPercent(reverbSlider, reverbValue);
 
 	speedAvailable = state.speedAvailable;
 
@@ -154,7 +185,7 @@ function render(state) {
 	orbReverb = state.reverb;
 
 	speedSlider.value = String(state.speed);
-	speedValue.value = `${state.speed.toFixed(2)}×`;
+	showSpeed();
 	speedNote.textContent = state.speedMessage;
 
 	statusText.textContent = active ? STATUS.on : STATUS.off;
@@ -259,7 +290,7 @@ orb.addEventListener("click", () => {
 
 volumeSlider.addEventListener("input", () => {
 	const volume = Number(volumeSlider.value);
-	volumeValue.value = `${volume}%`;
+	showPercent(volumeSlider, volumeValue);
 
 	void request("volume", { volume }).catch((error) => {
 		statusText.textContent = error.message;
@@ -268,7 +299,7 @@ volumeSlider.addEventListener("input", () => {
 
 reverbSlider.addEventListener("input", () => {
 	const value = Number(reverbSlider.value);
-	reverbValue.value = `${value}%`;
+	showPercent(reverbSlider, reverbValue);
 	orbReverb = value;
 	updateOrbDrawing();
 
@@ -283,14 +314,51 @@ resetButton.addEventListener("click", () => {
 	void runCommand("reset");
 });
 
+// Speed applies while dragging (F8). It is not a locking command: the other
+// sliders keep working and the focus stays. One speed request at a time; steps
+// made while one is applying are folded into the latest, sent next.
+let speedSending = false;
+let nextSpeed = null;
+
+async function sendSpeed(value) {
+	if (speedSending) {
+		nextSpeed = value;
+		return;
+	}
+
+	speedSending = true;
+
+	try {
+		const state = await request("speed", { value });
+
+		// A newer step is waiting: show the page's state after that one.
+		if (nextSpeed === null) render(state);
+	} catch (error) {
+		nextSpeed = null;
+
+		try {
+			render(await request("status"));
+		} catch {
+			// Keep the last known state if refreshing also fails.
+		}
+
+		statusText.textContent = error.message;
+	} finally {
+		speedSending = false;
+
+		if (nextSpeed !== null) {
+			const value = nextSpeed;
+			nextSpeed = null;
+			void sendSpeed(value);
+		}
+	}
+}
+
 speedSlider.addEventListener("input", () => {
-	speedValue.value = `${Number(speedSlider.value).toFixed(2)}×`;
+	showSpeed();
 	orbSpeed = Number(speedSlider.value);
 	updateOrbDrawing();
-});
-
-speedSlider.addEventListener("change", () => {
-	void runCommand("speed", { value: Number(speedSlider.value) });
+	void sendSpeed(Number(speedSlider.value));
 });
 
 // Refresh only when this popup's own tab's session ends.
