@@ -6,9 +6,22 @@ const TAB_ID = 42;
 
 let state;
 let request;
+// What the popup asked the orb drawing to show, in order.
+let orbUpdates;
 
 beforeEach(async () => {
 	vi.resetModules();
+
+	// The orb's own drawing is covered by orb.test.js; here a stand-in
+	// records what the popup asks it to show.
+	orbUpdates = [];
+	vi.doMock("../extension/orb.js", () => ({
+		createOrb: () => ({
+			update: (settings) => orbUpdates.push(settings),
+			setHover: () => {},
+			destroy: () => {},
+		}),
+	}));
 
 	state = {
 		ok: true,
@@ -358,5 +371,62 @@ describe("popup orb button", () => {
 		});
 
 		expect(document.activeElement).toBe(reset);
+	});
+});
+
+describe("popup orb drawing", () => {
+	const lastOrbUpdate = () => orbUpdates.at(-1);
+
+	it("draws the dust in the orb on a canvas hidden from screen readers", () => {
+		const canvas = document.querySelector("#orb canvas");
+
+		expect(canvas).not.toBeNull();
+		expect(canvas.getAttribute("aria-hidden")).toBe("true");
+	});
+
+	it("opens already on, with no Start animation, when the tab is running", () => {
+		const firstOn = orbUpdates.find((update) => update.on);
+
+		expect(firstOn).toEqual({ on: true, speed: 1.25, reverb: 0, instant: true });
+	});
+
+	it("follows this tab's speed and reverb as the sliders move", () => {
+		fireEvent.input(document.querySelector("#reverb"), {
+			target: { value: "45" },
+		});
+		expect(lastOrbUpdate()).toEqual({
+			on: true,
+			speed: 1.25,
+			reverb: 45,
+			instant: false,
+		});
+
+		fireEvent.input(document.querySelector("#speed"), {
+			target: { value: "0.75" },
+		});
+		expect(lastOrbUpdate()).toMatchObject({ speed: 0.75, reverb: 45 });
+	});
+
+	it("keeps a calm tempo when speed can't change on this tab", async () => {
+		state = { ...state, speedAvailable: false, speed: 0.75 };
+
+		const onMessage = chrome.runtime.onMessage.addListener.mock.calls[0][0];
+		onMessage({ target: "background", type: "ended", tabId: TAB_ID });
+
+		await waitFor(() => {
+			expect(document.querySelector("#speed").disabled).toBe(true);
+		});
+
+		expect(lastOrbUpdate()).toMatchObject({ on: true, speed: 1 });
+	});
+
+	it("gathers the dust from the moment Stop is pressed", () => {
+		const finish = deferredResponse();
+
+		fireEvent.click(document.querySelector("#orb"));
+
+		expect(lastOrbUpdate()).toMatchObject({ on: false, instant: false });
+
+		finish({ ...state, active: false });
 	});
 });

@@ -16,7 +16,11 @@
 			aria-label="Start AudioMod on this tab"
 			aria-disabled="true"
 			data-state="off"
-		></button>
+		>
+			<!-- The dust is drawn here by orb.js; screen readers use the
+			     button's name instead. -->
+			<canvas id="orb-canvas" width="170" height="170" aria-hidden="true"></canvas>
+		</button>
 
 		<p id="status" role="status">Loading…</p>
 

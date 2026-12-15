@@ -1,7 +1,9 @@
 import { EQ_FREQUENCIES } from "./equalizer.js";
 import { emptyAudioState, emptyMediaState } from "./emptyState.js";
+import { createOrb } from "./orb.js";
 
 const orb = document.querySelector("#orb");
+const orbDrawing = createOrb(document.querySelector("#orb-canvas"));
 const volumeSlider = document.querySelector("#volume");
 const volumeValue = document.querySelector("#volume-value");
 const statusText = document.querySelector("#status");
@@ -22,6 +24,11 @@ let active = false;
 let busy = true;
 // The start or stop command in flight, if any: the orb shows it.
 let pendingCommand = null;
+// What the orb's dust follows: this tab's speed (tempo) and reverb (spread).
+let orbSpeed = 1;
+let orbReverb = 0;
+// The first state the popup shows is drawn at once, with no Start animation.
+let firstRender = true;
 
 const STATUS = {
 	off: "AudioMod is off for this tab",
@@ -79,6 +86,17 @@ function orbState() {
 	return active ? "on" : "off";
 }
 
+function updateOrbDrawing() {
+	const state = orbState();
+
+	orbDrawing.update({
+		on: state === "starting" || state === "on",
+		speed: orbSpeed,
+		reverb: orbReverb,
+		instant: firstRender,
+	});
+}
+
 function updateControls() {
 	// The buttons are never disabled while busy, only marked busy
 	// (aria-disabled) and their presses ignored: disabling the focused button
@@ -89,6 +107,7 @@ function updateControls() {
 		active ? "Stop AudioMod on this tab" : "Start AudioMod on this tab",
 	);
 	orb.setAttribute("aria-disabled", String(busy));
+	updateOrbDrawing();
 
 	resetButton.disabled = !active;
 	resetButton.setAttribute("aria-disabled", String(busy));
@@ -116,6 +135,10 @@ function render(state) {
 
 	speedAvailable = state.speedAvailable;
 
+	// A tab whose speed can't change keeps the orb at a calm 1× tempo.
+	orbSpeed = speedAvailable ? state.speed : 1;
+	orbReverb = state.reverb;
+
 	speedSlider.value = String(state.speed);
 	speedValue.value = `${state.speed.toFixed(2)}×`;
 	speedNote.textContent = state.speedMessage;
@@ -135,6 +158,7 @@ function render(state) {
 	});
 
 	updateControls();
+	firstRender = false;
 }
 
 async function request(type, extra = {}) {
@@ -178,6 +202,31 @@ async function runCommand(type, extra = {}) {
 	}
 }
 
+// The dust grows a little on hover and on keyboard focus (not mouse focus).
+let pointerOver = false;
+let keyboardFocus = false;
+
+function updateOrbHover() {
+	orbDrawing.setHover(pointerOver || keyboardFocus);
+}
+
+orb.addEventListener("pointerenter", () => {
+	pointerOver = true;
+	updateOrbHover();
+});
+orb.addEventListener("pointerleave", () => {
+	pointerOver = false;
+	updateOrbHover();
+});
+orb.addEventListener("focus", () => {
+	keyboardFocus = orb.matches(":focus-visible");
+	updateOrbHover();
+});
+orb.addEventListener("blur", () => {
+	keyboardFocus = false;
+	updateOrbHover();
+});
+
 orb.addEventListener("click", () => {
 	if (busy) return;
 
@@ -196,6 +245,8 @@ volumeSlider.addEventListener("input", () => {
 reverbSlider.addEventListener("input", () => {
 	const value = Number(reverbSlider.value);
 	reverbValue.value = `${value}%`;
+	orbReverb = value;
+	updateOrbDrawing();
 
 	void request("reverb", { value }).catch((error) => {
 		statusText.textContent = error.message;
@@ -210,6 +261,8 @@ resetButton.addEventListener("click", () => {
 
 speedSlider.addEventListener("input", () => {
 	speedValue.value = `${Number(speedSlider.value).toFixed(2)}×`;
+	orbSpeed = Number(speedSlider.value);
+	updateOrbDrawing();
 });
 
 speedSlider.addEventListener("change", () => {
