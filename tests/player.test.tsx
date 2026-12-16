@@ -305,3 +305,88 @@ describe("per-control reset (DESIGN.md \"Per-control reset\")", () => {
 		expect(screen.queryByRole("button", { name: "Reset equalizer to flat" })).toBeNull();
 	});
 });
+
+// iOS Safari drops audio each time playbackRate is set, so a drag must set
+// it once, at the end (iPhone test, 2026-12-16).
+describe("speed is applied when the slider is let go", () => {
+	function load() {
+		const { container } = render(<AudioPlayer />);
+		choose(audioFile("Night Drive.mp3"));
+		const audio = container.querySelector("audio")!;
+		const writes: number[] = [];
+		let rate = 1;
+		Object.defineProperty(audio, "playbackRate", {
+			configurable: true,
+			get: () => rate,
+			set: (value: number) => {
+				writes.push(value);
+				rate = value;
+			},
+		});
+		const speed = screen.getByRole<HTMLInputElement>("slider", { name: "Speed" });
+		// jsdom lays nothing out: a 150 px bar, so x = 0 is 0.5 and x = 150 is 2.
+		speed.getBoundingClientRect = () =>
+			({ left: 0, width: 150, right: 150, top: 0, bottom: 24 }) as DOMRect;
+		return { speed, writes };
+	}
+	const touch = (clientX: number) => ({
+		pointerType: "touch",
+		pointerId: 1,
+		clientX,
+	});
+
+	it("mouse: the number follows the drag, the audio changes on release", () => {
+		const { speed, writes } = load();
+
+		fireEvent.input(speed, { target: { value: "0.9" } });
+		fireEvent.input(speed, { target: { value: "0.8" } });
+		expect(speed.getAttribute("aria-valuetext")).toBe("0.80 times");
+		expect(writes).toEqual([]);
+
+		fireEvent.change(speed);
+		expect(writes).toEqual([0.8]);
+	});
+
+	it("touch: nothing until the finger lifts", () => {
+		const { speed, writes } = load();
+
+		fireEvent.pointerDown(speed, touch(50));
+		fireEvent.pointerMove(speed, touch(40));
+		fireEvent.pointerMove(speed, touch(30));
+		expect(speed.value).toBe("0.8");
+		expect(writes).toEqual([]);
+
+		fireEvent.pointerUp(speed, touch(30));
+		expect(writes).toEqual([0.8]);
+	});
+
+	it("touch: a drag the browser cancels still applies what the slider shows", () => {
+		const { speed, writes } = load();
+
+		fireEvent.pointerDown(speed, touch(50));
+		fireEvent.pointerMove(speed, touch(30));
+		fireEvent.pointerCancel(speed, touch(30));
+
+		expect(writes).toEqual([0.8]);
+	});
+
+	it("does not set the same speed twice", () => {
+		const { speed, writes } = load();
+
+		fireEvent.input(speed, { target: { value: "0.8" } });
+		fireEvent.change(speed);
+		fireEvent.change(speed);
+
+		expect(writes).toEqual([0.8]);
+	});
+
+	it("the reset arrow applies at once", () => {
+		const { speed, writes } = load();
+		fireEvent.input(speed, { target: { value: "0.8" } });
+		fireEvent.change(speed);
+
+		fireEvent.click(screen.getByRole("button", { name: "Reset speed to 1.00" }));
+
+		expect(writes).toEqual([0.8, 1]);
+	});
+});

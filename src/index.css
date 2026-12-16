@@ -62,6 +62,21 @@
     -webkit-text-size-adjust: 100%;
   }
 
+  /* No pull-to-refresh: a downward pull on a phone would reload the page and
+     drop the song. Scrolling is unaffected. */
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+
+  /* The first page is one button, so it doesn't scroll or bounce. Pinch zoom
+     stays. Once a file is in, the button is gone and the page scrolls. */
+  html:has(.choose-button),
+  html:has(.choose-button) body {
+    overflow: hidden;
+    touch-action: pinch-zoom;
+  }
+
   body {
     min-height: 100dvh;
     /* No background here: html carries the night colour, and a body

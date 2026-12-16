@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useAudio } from "@/hooks/useAudio";
 import { DEFAULT_VOLUME, EQ_FREQUENCIES } from "@/audio/audioGraph";
 import { OrbPicture } from "@/components/audio/OrbPicture";
@@ -47,10 +47,15 @@ export function AudioPlayer() {
     updateEQ(index, value);
   };
   const titleId = useId();
-  const changeSpeed = (value: number) => {
-    setSpeed(value);
-    updateSpeed(value);
-  };
+  // Speed reaches the audio only when the slider is let go: iOS Safari drops
+  // audio every time the rate is set. The number and the orb follow the drag.
+  const commitSpeed = useCallback(
+    (value: number) => {
+      setSpeed(value);
+      updateSpeed(value);
+    },
+    [updateSpeed],
+  );
   const changeReverb = (value: number) => {
     setReverb(value);
     updateReverb(value);
@@ -175,7 +180,11 @@ export function AudioPlayer() {
           className="flex min-w-0 flex-col gap-2"
         >
           <div role="group" aria-label="Slowed and reverb" className="pool">
-            <SpeedSlider value={speed} onChange={changeSpeed} />
+            <SpeedSlider
+              value={speed}
+              onChange={setSpeed}
+              onCommit={commitSpeed}
+            />
             <ReverbSlider value={reverb} onChange={changeReverb} />
           </div>
           <div role="group" aria-label="Volume" className="pool">

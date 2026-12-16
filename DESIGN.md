@@ -276,11 +276,11 @@ The orb animates only while the popup is open (one `requestAnimationFrame` loop 
 
 ### Website
 *The player page (`src/`). Everything not listed here is as in the popup: colours, light, pools, slim bars, the EQ curve, the orb's dust, the focus ring.*
-- **Layout:** one column from 320 px (at most 448 px wide), side padding at least 16 px and never inside the safe areas. From 768 px, once a file is loaded: two columns (at most 896 px), player left, effects right. The page scrolls; there is no fixed height. Pools have 20 px padding.
-- **First page:** only the "Choose an audio file" button, centred. No orb, heading or explanatory text (the `h1` is visually hidden).
+- **Layout:** one column from 320 px (at most 448 px wide), side padding at least 16 px and never inside the safe areas. From 768 px, once a file is loaded: two columns (at most 896 px), player left, effects right. The page scrolls once a file is loaded; there is no fixed height. No pull-to-refresh. Pools have 20 px padding.
+- **First page:** only the "Choose an audio file" button, centred. No orb, heading or explanatory text (the `h1` is visually hidden). It doesn't scroll or bounce; pinch zoom works.
 - **With a file:** orb picture, song name with "Change file" under it, the Playback row, then the effects (speed and reverb, volume, Equalizer).
 - **Type:** song name 18 px medium in Moon Text, wrapping even mid-word; labels and values 15 px; main button 15 px medium; "Change file" 14 px; times, EQ scale and EQ note 12 px tabular Caption Dusk. The message pill stays 13 px.
-- **Effect sliders:** label and value above the bar, including volume, which keeps the popup's 10 px slim bar. The printed value is `aria-hidden`; the slider's `aria-valuetext` speaks it.
+- **Effect sliders:** label and value above the bar, including volume, which keeps the popup's 10 px slim bar. The printed value is `aria-hidden`; the slider's `aria-valuetext` speaks it. Speed's number and the orb follow a drag, but the audio changes when the slider is let go (iOS Safari drops audio on every rate change).
 - **Per-control reset:** the popup's arrows, after Speed, Reverb, Volume and Equalizer. On touch screens each is a 44 px target, the icon at its bottom left by the label, and its row grows to 44 px so it doesn't overlap the slider or the EQ handles.
 - **Tab title:** "AudioMod", then "Night Drive · AudioMod" (the song name first) once a file is loaded.
 - **Orb picture:** the popup's dust as a picture, not a button (`aria-hidden`), 180–300 px (56% of the window width). Condensed while paused, atomized while playing; tempo follows speed, spread follows reverb.

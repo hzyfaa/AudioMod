@@ -149,7 +149,8 @@ export function useAudio() {
     if (!Number.isFinite(value)) return;
     const speed = Math.min(2, Math.max(0.5, value));
     settingsRef.current.speed = speed;
-    if (audioRef.current) audioRef.current.playbackRate = speed;
+    const audio = audioRef.current;
+    if (audio && audio.playbackRate !== speed) audio.playbackRate = speed;
   }, []);
 
   const updateReverb = useCallback((value: number) => {

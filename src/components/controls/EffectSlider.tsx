@@ -19,6 +19,8 @@ interface EffectSliderProps {
   /** The reset arrow's name: "Reset speed to 1.00". */
   resetLabel: string;
   onValueChange: (value: number) => void;
+  /** See RangeBar. The reset arrow commits too. */
+  onCommit?: (value: number) => void;
 }
 
 /** A label and value on one line, the bar below (DESIGN.md "Sliders"). */
@@ -34,7 +36,7 @@ export function EffectSlider({
   // The arrow hides once pressed, so the focus moves to its slider.
   const reset = () => {
     document.getElementById(id)?.focus();
-    bar.onValueChange(defaultValue);
+    (bar.onCommit ?? bar.onValueChange)(defaultValue);
   };
 
   return (

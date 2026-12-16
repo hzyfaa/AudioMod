@@ -1,4 +1,4 @@
-import { useRef, type CSSProperties, type PointerEvent } from "react";
+import { useEffect, useRef, type CSSProperties, type PointerEvent } from "react";
 import { cn } from "@/lib/utils";
 
 interface RangeBarProps {
@@ -16,6 +16,11 @@ interface RangeBarProps {
   slim?: boolean;
   disabled?: boolean;
   onValueChange: (value: number) => void;
+  /**
+   * The value the slider was let go at (or stepped to with the keyboard), for
+   * a setting that shouldn't be applied on every move of a drag.
+   */
+  onCommit?: (value: number) => void;
 }
 
 // A finger has to move this far sideways before a touch counts as a drag.
@@ -45,11 +50,26 @@ export function RangeBar({
   slim,
   disabled,
   onValueChange,
+  onCommit,
   ...labelProps
 }: RangeBarProps) {
-  const touch = useRef<{ id: number; startX: number; dragging: boolean }>(
-    null,
-  );
+  const touch = useRef<{
+    id: number;
+    startX: number;
+    dragging: boolean;
+    value: number;
+  }>(null);
+
+  // React's onChange is the input event, fired all through a drag. The
+  // browser's own change event is the one for letting go.
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input || !onCommit) return;
+    const commit = () => onCommit(Number(input.value));
+    input.addEventListener("change", commit);
+    return () => input.removeEventListener("change", commit);
+  }, [onCommit]);
 
   const valueAt = (input: HTMLInputElement, clientX: number) => {
     const box = input.getBoundingClientRect();
@@ -62,7 +82,11 @@ export function RangeBar({
 
   const setFromPointer = (event: PointerEvent<HTMLInputElement>) => {
     const next = valueAt(event.currentTarget, event.clientX);
-    if (next !== null) onValueChange(next);
+    if (next === null) return null;
+    // A finger moves many times within one step.
+    if (next !== touch.current?.value) onValueChange(next);
+    if (touch.current) touch.current.value = next;
+    return next;
   };
 
   const onPointerDown = (event: PointerEvent<HTMLInputElement>) => {
@@ -71,6 +95,7 @@ export function RangeBar({
       id: event.pointerId,
       startX: event.clientX,
       dragging: false,
+      value,
     };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
@@ -90,12 +115,15 @@ export function RangeBar({
 
   const onPointerUp = (event: PointerEvent<HTMLInputElement>) => {
     if (touch.current?.id !== event.pointerId) return;
+    const next = setFromPointer(event);
     touch.current = null;
-    setFromPointer(event);
+    if (next !== null) onCommit?.(next);
   };
 
   const onPointerCancel = () => {
+    const current = touch.current;
     touch.current = null;
+    if (current?.dragging) onCommit?.(current.value);
   };
 
   const share = max > min ? (value - min) / (max - min) : 0;
@@ -107,6 +135,7 @@ export function RangeBar({
       style={mark === undefined ? undefined : ({ "--mark": mark } as CSSProperties)}
     >
       <input
+        ref={inputRef}
         {...labelProps}
         type="range"
         min={min}

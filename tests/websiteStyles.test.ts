@@ -109,6 +109,18 @@ describe("website sliders (DESIGN.md \"Sliders\")", () => {
 });
 
 describe("website page", () => {
+  it("has no pull-to-refresh", () => {
+    expect(css).toMatch(/\n {2}html,\n {2}body\s*{[^}]*overscroll-behavior-y:\s*none/);
+  });
+
+  it("doesn't scroll while it is just the Choose button; pinch zoom still works", () => {
+    const [, rule = ""] =
+      css.match(/html:has\(\.choose-button\)[^{]*{([^}]*)}/) ?? [];
+
+    expect(rule).toMatch(/overflow:\s*hidden/);
+    expect(rule).toMatch(/touch-action:\s*pinch-zoom/);
+  });
+
   it("reaches the screen edges on notched phones and colours the browser bar", () => {
     expect(html).toMatch(
       /<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/,
