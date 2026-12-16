@@ -378,7 +378,12 @@ function systemReducedMotion() {
 
 // Runs the orb on a canvas. One requestAnimationFrame loop, which stops while
 // nothing moves (the resting off orb) and ends with the popup.
-export function createOrb(canvas, { reducedMotion = systemReducedMotion } = {}) {
+// scale: how many times larger than 170 CSS px the canvas is shown (the
+// website shows it larger); read each frame, so the drawing stays sharp.
+export function createOrb(
+	canvas,
+	{ reducedMotion = systemReducedMotion, scale = () => 1 } = {},
+) {
 	const dots = createDots();
 	const motion = createMotion();
 	let settings = { on: false, speed: 1, reverb: 0 };
@@ -389,7 +394,7 @@ export function createOrb(canvas, { reducedMotion = systemReducedMotion } = {}) 
 		const context = canvas.getContext("2d");
 		if (!context) return;
 
-		const ratio = globalThis.devicePixelRatio || 1;
+		const ratio = (globalThis.devicePixelRatio || 1) * scale();
 		const pixels = Math.round(ORB_CANVAS_SIZE * ratio);
 
 		if (canvas.width !== pixels) {

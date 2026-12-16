@@ -160,6 +160,17 @@
     );
   }
 
+  /* ---- Orb picture (DESIGN.md "Orb") ----
+     The popup's 170 px dust canvas, shown larger: about 1.1× on a 320 px
+     phone up to 1.8× on wide screens. OrbPicture draws it at this size. */
+  .orb-picture {
+    display: block;
+    width: clamp(180px, 56vw, 300px);
+    aspect-ratio: 1;
+    margin-block: -24px;
+    pointer-events: none;
+  }
+
   /* ---- Effect slider: name and value on one line, the bar below ----
      The popup's type character at the website's size: 15 px instead of
      13 px, values in tabular figures so they don't jump. */

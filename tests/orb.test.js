@@ -343,6 +343,27 @@ describe("orb animation loop", () => {
 		orb.destroy();
 	});
 
+	it("draws sharp at a larger size (the website): scale multiplies the canvas pixels", () => {
+		const frames = fakeFrames();
+		vi.stubGlobal("devicePixelRatio", 2);
+		const canvas = fakeCanvas();
+		const transforms = [];
+		canvas.getContext().setTransform = (...matrix) => transforms.push(matrix);
+
+		const orb = createOrb(canvas, {
+			reducedMotion: () => false,
+			scale: () => 1.5,
+		});
+		frames.runFor(1);
+
+		// 170 CSS px × 1.5 × 2 device pixels.
+		expect(canvas.width).toBe(510);
+		expect(canvas.height).toBe(510);
+		expect(transforms.at(-1)).toEqual([3, 0, 0, 3, 0, 0]);
+
+		orb.destroy();
+	});
+
 	it("opens already on when the popup is reopened during a session", () => {
 		fakeFrames();
 		const orb = createOrb(fakeCanvas(), { reducedMotion: () => false });
