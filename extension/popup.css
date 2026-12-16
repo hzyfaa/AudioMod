@@ -250,6 +250,59 @@ input {
 	margin: 0 0 var(--space-label);
 }
 
+/* ---- Per-control reset (DESIGN.md "Per-control reset") ----
+   A small grey arrow right after a control's label, shown only while that
+   control is away from its default (popup.js sets hidden), so a fresh popup
+   shows none. Its base sits on the label's baseline: the button has no text,
+   so its baseline is its bottom edge, and the icon sits on that edge. */
+.label-start {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 4px;
+}
+
+.control-reset {
+	display: inline-flex;
+	align-items: flex-end;
+	justify-content: center;
+	width: 16px;
+	height: 16px;
+	/* Taller than the text above its baseline: without this the row would
+	   grow (and everything below shift) when the arrow appears. */
+	margin-top: -4px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-focus);
+	background: none;
+	color: var(--caption-dusk);
+	cursor: pointer;
+}
+
+/* Hidden by visibility, not display: the arrow keeps its place, and its
+   appearing never rebuilds the layout around it. A display:none toggle inside
+   the EQ fieldset made Chrome rebuild the EQ sliders' boxes, which ends a
+   drag (the point froze at ±1 dB and at each 0 crossing). A visibility:hidden
+   button can't be focused and isn't read by screen readers either. */
+.control-reset[hidden] {
+	visibility: hidden;
+}
+
+.control-reset:hover {
+	color: var(--value-lavender);
+}
+
+/* The viewBox ends where the drawing ends, so the icon's base is the
+   arrow's base. */
+.control-reset svg {
+	width: 10px;
+	height: auto;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.6;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
 /* ---- Messages (DESIGN.md "Message pill") ----
    The status line is for screen readers only: the orb shows the state. */
 .visually-hidden {
@@ -329,7 +382,8 @@ input {
 /* Volume: one line, name | bar | value. */
 .volume-row {
 	display: grid;
-	grid-template-columns: 52px 1fr 38px;
+	/* The label cell fits "Volume" and its reset arrow. */
+	grid-template-columns: 68px 1fr 38px;
 	gap: var(--space-inline);
 	align-items: center;
 	padding: 12px var(--space-pool);
@@ -435,6 +489,13 @@ input {
 .eq-range {
 	float: right;
 	margin: 1px 0 0;
+}
+
+/* The EQ's reset: right after the "Equalizer" title. Floats don't align by
+   baseline, so it is moved down to put its base on the title's baseline. */
+#eq-reset {
+	float: left;
+	margin: -2.5px 0 0 4px;
 }
 
 .eq-area {

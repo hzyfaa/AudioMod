@@ -211,6 +211,50 @@ describe("popup stylesheet", () => {
 		).toEqual([["0", "0.55"], ["0.5", "0"], ["1", "0.55"]]);
 	});
 
+	it("draws each control's reset as a small grey arrow (per-control reset)", () => {
+		const reset = css.match(/(?:^|\n)\.control-reset\s*{([^}]*)}/)?.[1] ?? "";
+		expect(reset).toMatch(/color:\s*var\(--caption-dusk\)/);
+		expect(reset).toMatch(/width:\s*16px/);
+		const icon = css.match(/(?:^|\n)\.control-reset svg\s*{([^}]*)}/)?.[1] ?? "";
+		expect(icon).toMatch(/width:\s*10px/);
+		// Hidden by visibility, not display: showing or hiding a display:none
+		// box inside the EQ fieldset rebuilt the EQ sliders' layout in Chrome,
+		// which ends a slider drag (it froze at ±1 dB and at each 0 crossing).
+		const hidden = css.match(/(?:^|\n)\.control-reset\[hidden\]\s*{([^}]*)}/)?.[1] ?? "";
+		expect(hidden).toMatch(/visibility:\s*hidden/);
+		expect(hidden).not.toMatch(/display:\s*none/);
+	});
+
+	it("puts the EQ reset right after the Equalizer title, outside the legend", () => {
+		const doc = popupDocument();
+		const reset = doc.querySelector("#eq-reset");
+		// Outside the legend, so the group's name stays "Equalizer".
+		expect(reset.closest("legend")).toBeNull();
+		expect(reset.previousElementSibling.tagName).toBe("LEGEND");
+		expect(doc.querySelector("legend").textContent.trim()).toBe("Equalizer");
+	});
+
+	it("puts the speed, reverb and volume resets right after their labels", () => {
+		const doc = popupDocument();
+		for (const name of ["speed", "reverb", "volume"]) {
+			const reset = doc.querySelector(`#${name}-reset`);
+			expect(reset.parentElement.classList.contains("label-start"), name).toBe(true);
+			expect(reset.previousElementSibling.getAttribute("for"), name).toBe(name);
+		}
+		// Volume's label cell is wide enough for "Volume" and its arrow.
+		expect(css).toMatch(/grid-template-columns:\s*68px 1fr 38px/);
+	});
+
+	it("sits each arrow's base on its label's baseline", () => {
+		const start = css.match(/(?:^|\n)\.label-start\s*{([^}]*)}/)?.[1] ?? "";
+		expect(start).toMatch(/align-items:\s*baseline/);
+		const reset = css.match(/(?:^|\n)\.control-reset\s*{([^}]*)}/)?.[1] ?? "";
+		expect(reset).toMatch(/align-items:\s*flex-end/);
+		// The icon's box ends where the drawing ends, so its base is the arrow's.
+		const icon = popupDocument().querySelector("#speed-reset svg");
+		expect(icon.getAttribute("viewBox")).toBe("0 0 16 14.5");
+	});
+
 	it("sizes the popup to a fixed 360 × 600 px", () => {
 		const body = css.match(/(?:^|\n)body\s*{([^}]*)}/)?.[1] ?? "";
 

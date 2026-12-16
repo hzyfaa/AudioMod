@@ -27,6 +27,10 @@ const reverbValue = document.querySelector("#reverb-value");
 const resetButton = document.querySelector("#reset");
 
 const speedSlider = document.querySelector("#speed");
+const speedReset = document.querySelector("#speed-reset");
+const reverbReset = document.querySelector("#reverb-reset");
+const volumeReset = document.querySelector("#volume-reset");
+const eqReset = document.querySelector("#eq-reset");
 const speedValue = document.querySelector("#speed-value");
 const speedRow = document.querySelector(".slider.speed");
 const speedMessage = document.querySelector("#speed-message");
@@ -180,6 +184,7 @@ const bandControls = EQ_FREQUENCIES.map((frequency, index) => {
 		drawEqCurve();
 
 		void request("eq", { index, value }).catch(refreshAfterError);
+		updateResets();
 	});
 
 	bandsContainer.append(slider);
@@ -275,7 +280,44 @@ function updateControls() {
 
 	updateStatus();
 	updateMessages();
+	updateResets();
 }
+
+// Per-control reset (DESIGN.md "Per-control reset"): each arrow shows only
+// while its control is away from its default, so a fresh popup has none.
+// Hidden buttons are out of the Tab order too.
+function updateResets() {
+	speedReset.hidden = !(active && speedAvailable && Number(speedSlider.value) !== 1);
+	reverbReset.hidden = !(active && Number(reverbSlider.value) !== 0);
+	volumeReset.hidden = !(active && Number(volumeSlider.value) !== 100);
+	eqReset.hidden = !(active && bandControls.some(({ slider }) => Number(slider.value) !== 0));
+}
+
+// Puts sliders back to their defaults through their own input handlers, so
+// the number, the sound and the orb follow exactly as if they had been
+// dragged. The arrow then hides, so the focus moves to the (first) slider
+// instead of dropping to the page.
+function resetSliders(pairs) {
+	if (busy || !active || pairs.length === 0) return;
+
+	for (const [slider, value] of pairs) {
+		slider.value = String(value);
+		slider.dispatchEvent(new Event("input", { bubbles: true }));
+	}
+	pairs[0][0].focus();
+}
+
+speedReset.addEventListener("click", () => resetSliders([[speedSlider, 1]]));
+reverbReset.addEventListener("click", () => resetSliders([[reverbSlider, 0]]));
+volumeReset.addEventListener("click", () => resetSliders([[volumeSlider, 100]]));
+// One arrow for the whole EQ: every raised or lowered point goes back to 0 dB.
+eqReset.addEventListener("click", () =>
+	resetSliders(
+		bandControls
+			.filter(({ slider }) => Number(slider.value) !== 0)
+			.map(({ slider }) => [slider, 0]),
+	),
+);
 
 function render(state) {
 	// Only trust a state that is about this popup's own tab.
@@ -501,6 +543,7 @@ volumeSlider.addEventListener("input", () => {
 	showPercent(volumeSlider, volumeValue);
 
 	void request("volume", { volume }).catch(refreshAfterError);
+	updateResets();
 });
 
 reverbSlider.addEventListener("input", () => {
@@ -510,6 +553,7 @@ reverbSlider.addEventListener("input", () => {
 	updateOrbDrawing();
 
 	void request("reverb", { value }).catch(refreshAfterError);
+	updateResets();
 });
 
 resetButton.addEventListener("click", () => {
@@ -567,6 +611,7 @@ speedSlider.addEventListener("input", () => {
 	orbSpeed = Number(speedSlider.value);
 	updateOrbDrawing();
 	void sendSpeed(Number(speedSlider.value));
+	updateResets();
 });
 
 // Refresh only when this popup's own tab's session ends.

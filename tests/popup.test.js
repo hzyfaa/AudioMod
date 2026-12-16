@@ -731,3 +731,104 @@ describe("popup Reset all glide", () => {
 		expect(value("#volume-value")).toBe("100%");
 	});
 });
+
+describe("popup per-control reset", () => {
+	const $ = (selector) => document.querySelector(selector);
+	const resets = ["#speed-reset", "#reverb-reset", "#volume-reset", "#eq-reset"];
+	const sent = (type) => request.mock.calls.map(([message]) => message).filter((message) => message.type === type);
+
+	async function ready() {
+		await waitFor(() => {
+			expect($("#reverb").disabled).toBe(false);
+		});
+	}
+
+	it("shows nothing while every control is at its default", async () => {
+		state = { ...state, speed: 1 };
+		chrome.runtime.onMessage.addListener.mock.calls[0][0]({ target: "background", type: "ended", tabId: TAB_ID });
+		await waitFor(() => {
+			expect($("#speed").value).toBe("1");
+		});
+		for (const selector of resets) {
+			expect($(selector).hidden, selector).toBe(true);
+		}
+	});
+
+	it("names each reset for its default", () => {
+		expect($("#speed-reset").getAttribute("aria-label")).toBe("Reset speed to 1.00");
+		expect($("#reverb-reset").getAttribute("aria-label")).toBe("Reset reverb to 0%");
+		expect($("#volume-reset").getAttribute("aria-label")).toBe("Reset volume to 100%");
+		expect($("#eq-reset").getAttribute("aria-label")).toBe("Reset equalizer to flat");
+	});
+
+	it("appears once reverb changes, and puts it back to 0% with focus on the slider", async () => {
+		await ready();
+		fireEvent.input($("#reverb"), { target: { value: "30" } });
+		expect($("#reverb-reset").hidden).toBe(false);
+		expect($("#volume-reset").hidden).toBe(true);
+
+		$("#reverb-reset").focus();
+		fireEvent.click($("#reverb-reset"));
+
+		expect($("#reverb").value).toBe("0");
+		expect($("#reverb-value").value).toBe("0%");
+		expect(sent("reverb").at(-1).value).toBe(0);
+		expect($("#reverb-reset").hidden).toBe(true);
+		expect(document.activeElement).toBe($("#reverb"));
+	});
+
+	it("resets volume and speed the same way", async () => {
+		await ready();
+		fireEvent.input($("#volume"), { target: { value: "60" } });
+		fireEvent.click($("#volume-reset"));
+		expect($("#volume").value).toBe("100");
+		expect(sent("volume").at(-1).volume).toBe(100);
+
+		fireEvent.input($("#speed"), { target: { value: "1.25" } });
+		expect($("#speed-reset").hidden).toBe(false);
+		fireEvent.click($("#speed-reset"));
+		expect($("#speed").value).toBe("1");
+		await waitFor(() => {
+			expect(sent("speed").at(-1).value).toBe(1);
+		});
+	});
+
+	it("flattens the whole EQ with one reset", async () => {
+		await ready();
+		fireEvent.input($("#eq-2"), { target: { value: "4" } });
+		fireEvent.input($("#eq-5"), { target: { value: "-3" } });
+		expect($("#eq-reset").hidden).toBe(false);
+
+		fireEvent.click($("#eq-reset"));
+
+		for (let index = 0; index < 6; index += 1) {
+			expect($(`#eq-${index}`).value).toBe("0");
+		}
+		const last = sent("eq").slice(-2).map(({ index, value }) => [index, value]);
+		expect(last).toEqual([[2, 0], [5, 0]]);
+		expect($("#eq-line").getAttribute("d")).toBe(eqCurve([0, 0, 0, 0, 0, 0]).line);
+		expect($("#eq-reset").hidden).toBe(true);
+		expect(document.activeElement).toBe($("#eq-2"));
+	});
+
+	it("shows the resets for a tab reopened with changed settings", async () => {
+		state = { ...state, reverb: 40, eq: [0, 3, 0, 0, 0, 0] };
+		chrome.runtime.onMessage.addListener.mock.calls[0][0]({ target: "background", type: "ended", tabId: TAB_ID });
+
+		await waitFor(() => {
+			expect($("#reverb-reset").hidden).toBe(false);
+		});
+		expect($("#eq-reset").hidden).toBe(false);
+		expect($("#volume-reset").hidden).toBe(true);
+	});
+
+	it("hides the speed reset while speed can't change on this tab", async () => {
+		state = { ...state, speed: 1.5, speedAvailable: false, speedReason: "live" };
+		chrome.runtime.onMessage.addListener.mock.calls[0][0]({ target: "background", type: "ended", tabId: TAB_ID });
+
+		await waitFor(() => {
+			expect($("#speed").disabled).toBe(true);
+		});
+		expect($("#speed-reset").hidden).toBe(true);
+	});
+});

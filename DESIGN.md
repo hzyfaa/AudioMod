@@ -159,7 +159,7 @@ There is no heading, wordmark or large display text in the popup.
 - **Popup:** 360 px wide and a fixed 600 px tall in every state (Chrome resizes a popup instantly when its content height changes, so the height never changes). Padding 20 px on all sides; content is 320 px wide.
 - **Order, top to bottom:** the orb row (the 120 px orb centred, Reset all at the top right), then the Slowed and reverb group (speed, reverb), the Volume row, and the Equalizer group, 10 px apart. With everything showing, content ends at about 572 px.
 - **Off:** only the orb shows, moved down 220 px to the vertical centre of the popup. The controls keep their place in the layout but are hidden.
-- **Inside groups:** the Slowed and reverb pool has 16 px padding and 14 px between its two sliders; each slider has its label row 6 px above the bar. The Volume row is one line: label (52 px), slim bar, value (38 px, right-aligned), 12 px apart, 12 px × 16 px padding. The Equalizer pool has 14 px × 16 px padding, an 8 px gap, a 296 × 140 px curve, and the frequency scale under it.
+- **Inside groups:** the Slowed and reverb pool has 16 px padding and 14 px between its two sliders; each slider has its label row 6 px above the bar. The Volume row is one line: label and its reset arrow (68 px), slim bar, value (38 px, right-aligned), 12 px apart, 12 px × 16 px padding. The Equalizer pool has 14 px × 16 px padding, an 8 px gap, a 296 × 140 px curve, and the frequency scale under it.
 - Every control is visible at once, with no scrolling and no folded sections (Constraint in `docs/DESIGN_PLAN.md`).
 
 ## Elevation & Depth
@@ -211,6 +211,13 @@ Flat. There are no shadows and no borders around groups. Depth comes only from l
 ### Reset all button
 *A plain text button, top right.*
 - Label type in Label Mist, 36 px tall, 4 px side padding, no border or background; white on hover; focus ring 2 px Teal Glow with an 8 px radius. Disabled (and hidden) while off. Pressing it glides every value back to its default (1.00, 0%, 100%, flat EQ) in 0.25 s.
+
+### Per-control reset
+*A small grey arrow beside a changed value.*
+- Each sits right after its control's label: Speed, Reverb, Volume, and Equalizer (one for all six points). Its base sits on the label's baseline, and showing it never moves anything.
+- It shows only while that control is away from its default (1.00, 0%, 100%, flat), so a fresh popup shows none; while hidden it can't be focused. It is hidden by visibility, keeping its place, so showing it never moves or rebuilds anything (a display toggle beside the EQ sliders interrupted their drags in Chrome).
+- A 10 px counter-clockwise arrow (an open circle with a small chevron head at the top), 1.6 px stroke in Caption Dusk, in a 16 px button 4 px after the label; Value Lavender on hover; the 2 px Teal Glow focus ring with an 8 px radius.
+- Pressing it puts that control (or the whole EQ) back to its default at once and moves the focus to its slider. Named for what it does: "Reset speed to 1.00", "Reset reverb to 0%", "Reset volume to 100%", "Reset equalizer to flat". Hidden for speed while speed can't change on the tab.
 
 ### Message pill
 *The only text that appears on its own, and only for a problem.*
