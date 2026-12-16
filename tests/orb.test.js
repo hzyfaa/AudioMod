@@ -10,6 +10,7 @@ import {
 	stepMotion,
 	DUST_COLOURS,
 	GLOW_COLOUR,
+	ORB_CANVAS_SIZE,
 } from "../extension/orb.js";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -214,6 +215,29 @@ describe("orb drawing", () => {
 		for (const { fill } of on) {
 			expect(VIOLET_DUST).toContain(rgbOf(fill).join(","));
 		}
+	});
+
+	it("keeps its glow inside the canvas, so no square edge shows", () => {
+		// Full reverb and hover make the largest glow.
+		const motion = createMotion();
+		settleMotion(motion, { ...ON, reverb: 100 });
+		motion.hov = 1;
+
+		const gradients = [];
+		const context = {
+			...recordingContext(),
+			createRadialGradient(...args) {
+				gradients.push(args);
+				return { addColorStop() {} };
+			},
+		};
+		drawOrb(context, createDots(), motion);
+
+		const [[, , , cx, cy, outer]] = gradients;
+		const half = ORB_CANVAS_SIZE / 2;
+		// It fades to nothing before the nearest canvas edge.
+		expect(outer).toBeLessThanOrEqual(Math.min(cx, cy, ORB_CANVAS_SIZE - cx, ORB_CANVAS_SIZE - cy));
+		expect(outer).toBeGreaterThan(half * 0.9);
 	});
 
 	it("spreads out at full reverb: about a third of the dots fade away", () => {

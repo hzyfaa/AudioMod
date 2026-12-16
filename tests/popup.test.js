@@ -160,6 +160,7 @@ describe("popup playback controls", () => {
 
 		expect(orb.getAttribute("aria-label")).toBe("Start AudioMod on this tab");
 		expect(orb.getAttribute("aria-disabled")).toBe("false");
+		expect(orb.title).toBe("Start AudioMod on this tab");
 		expect(document.querySelector("#volume").disabled).toBe(true);
 		expect(document.querySelector("#speed").disabled).toBe(true);
 		expect(document.querySelector("#status").textContent).toBe(
@@ -268,6 +269,8 @@ describe("popup orb button", () => {
 		expect(document.querySelector("#status").textContent).toBe(
 			"AudioMod is on for this tab",
 		);
+		// A hover tooltip with the same words (critique F5), no visible text.
+		expect(orb.title).toBe("Stop AudioMod on this tab");
 
 		fireEvent.click(orb);
 
@@ -498,7 +501,7 @@ describe("popup orb-first layout", () => {
 		// A plain message under the orb; Chrome's text goes to the console.
 		await waitFor(() => {
 			expect(document.querySelector("#orb-message").textContent).toBe(
-				"AudioMod couldn't start here",
+				"AudioMod couldn't start. Try again",
 			);
 		});
 

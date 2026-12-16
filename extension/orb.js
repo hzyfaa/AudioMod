@@ -269,7 +269,10 @@ export function drawOrb(context, dots, motion) {
 
 	context.clearRect(0, 0, ORB_CANVAS_SIZE, ORB_CANVAS_SIZE);
 
-	// The indigo glow behind the dust while on.
+	// The indigo glow behind the dust while on. It grows with reverb, but never
+	// past the canvas: cut off at the edge while still faintly lit, it showed
+	// as a square around the orb (at full reverb and hover it wanted 102 px of
+	// the canvas's 85).
 	if (col > 0.01) {
 		const glow = context.createRadialGradient(
 			CENTRE,
@@ -277,7 +280,7 @@ export function drawOrb(context, dots, motion) {
 			0,
 			CENTRE,
 			CENTRE,
-			orbRadius(motion) * (1.55 + 0.25 * rv),
+			Math.min(orbRadius(motion) * (1.55 + 0.25 * rv), CENTRE),
 		);
 		glow.addColorStop(
 			0,

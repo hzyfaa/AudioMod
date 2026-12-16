@@ -119,7 +119,7 @@ A night palette: one near-black ground, indigo-violet light, white-lavender text
 ### Primary
 - **Indigo Glow** (#5846e6): the light that falls from the top of the popup (a radial gradient at 55% strength, fading by 60% of the height). Also the orb's soft glow while on.
 - **Slider Fill** (#4b3fd6 → #7a6ff5): the filled part of every slider, a left-to-right gradient up to the value.
-- **EQ Line** (#b9b2ff) and **EQ Fill** (#8b7cff, 55% at the line fading to 0% at the bottom): the equalizer curve and the area under it.
+- **EQ Line** (#b9b2ff) and **EQ Fill** (#8b7cff, 55% at ±12 dB fading to 0% at the 0 dB line): the equalizer curve and the area between it and the 0 dB line.
 
 ### Secondary
 - **Teal Glow** (#3fd6c2): the faint glow in the bottom-right corner (18% strength), the keyboard focus ring, and about one in seven dust specks.
@@ -133,8 +133,8 @@ A night palette: one near-black ground, indigo-violet light, white-lavender text
 - **Moon Text** (#ecebf7): message text.
 - **Value Lavender** (#dcdaf0): slider values (0.85, 45%, 120%).
 - **Label Mist** (#b4b2cf): labels (Speed, Reverb, Volume, Equalizer) and the Reset all text.
-- **Caption Dusk** (#9d9bb8): the EQ frequency scale and the "±12 dB" note.
-- **Track** (white at 9%): the unfilled part of a slider. **Default mark** (white at 40%): the 1 px tick at 1.00 (speed) and 100% (volume). **End mark** (#ffffff): the 3 px value mark at the end of the fill.
+- **Caption Dusk** (#9d9bb8): the EQ frequency scale and the "Hz · ±12 dB" note.
+- **Track** (white at 16%): the unfilled part of a slider. **Default mark** (white at 40%): the 1 px tick at 1.00 (speed) and 100% (volume). **End mark** (#ffffff): the 3 px value mark at the end of the fill.
 - **Pill Ink** (#0e0c20 at 82%, border white at 14%): the message pill's background.
 
 ### Named Rules
@@ -150,7 +150,7 @@ A night palette: one near-black ground, indigo-violet light, white-lavender text
 - **Value** (400, 13 px, tabular figures, Value Lavender): the slider readouts. Speed shows a bare number ("0.85", no "×"); reverb and volume show a percent ("45%", "120%").
 - **Label** (400, 13 px, Label Mist): control names and the Reset all button.
 - **Message** (400, 13 px, Moon Text): the one-line problem pill, at most about 36 characters.
-- **Caption** (400, 11 px, tabular figures, Caption Dusk): the EQ frequency scale (60, 150, 400, 1k, 2.4k, 15k) and "±12 dB".
+- **Caption** (400, 11 px, tabular figures, Caption Dusk): the EQ frequency scale (60, 150, 400, 1k, 2.4k, 15k) and the units note "Hz · ±12 dB" (above the curve's top right: the frequency unit and the gain range).
 
 There is no heading, wordmark or large display text in the popup.
 
@@ -191,7 +191,7 @@ Flat. There are no shadows and no borders around groups. Depth comes only from l
 
 ### Sliders
 *Speed, reverb and volume as a slim filled bar: the fill is the value.*
-- A real `<input type="range">` styled as the bar: 14 px tall (10 px for volume), track white at 9%, fill Slider Fill gradient up to the value, a 3 px × bar-height white end mark as the thumb, with 2 px corners.
+- A real `<input type="range">` styled as the bar: 14 px tall (10 px for volume), track white at 16%, fill Slider Fill gradient up to the value, a 3 px × bar-height white end mark as the thumb, with 2 px corners.
 - Default marks: a 1 px tick (white at 40%, extending 3 px above and below) at 1.00 on speed and at 100% on volume.
 - Label above (speed, reverb) or to the left (volume); value at the right in Value type.
 - Ranges, as today: speed 0.5–2 in steps of 0.05; reverb 0–100%; volume 0–200%.
@@ -199,8 +199,8 @@ Flat. There are no shadows and no borders around groups. Depth comes only from l
 - **Disabled:** 40% opacity, default cursor. **Focus:** 2 px Teal Glow outline, 2 px offset. Sliders follow the pointer instantly (no easing while dragging).
 
 ### Equalizer curve
-*One curve through six points, filled underneath.*
-- 296 × 140 px area; faint vertical band lines (white at 6%), a dashed 0 dB line (white at 18%, dashes 3 and 4 px); the curve in EQ Line, 2.5 px; EQ Fill below it; six white points, 5 px radius.
+*One curve through six points, filled to the 0 dB line.*
+- 296 × 140 px area; faint vertical band lines (white at 6%), a dashed 0 dB line (white at 18%, dashes 3 and 4 px); the curve in EQ Line, 2.5 px; EQ Fill between it and the 0 dB line (none when flat); six white points, 5 px radius.
 - ±12 dB range; bands 60 Hz, 150 Hz, 400 Hz, 1 kHz, 2.4 kHz, 15 kHz.
 - No value bubble while dragging; the point being dragged or focused gets a soft halo (EQ Line at 40%, fading out). Each point is a real slider underneath for the keyboard and screen readers, with `aria-valuetext` such as "2.4 kHz, +2 dB".
 
@@ -216,7 +216,7 @@ Flat. There are no shadows and no borders around groups. Depth comes only from l
 *The only text that appears on its own, and only for a problem.*
 - A capsule in Pill Ink with a 1 px white-14% border, 8 × 14 px padding, a 14 px info icon (EQ Line stroke) 8 px before the message in Message type. One line, at most about 36 characters. Under the orb it sits 22 px below the orb.
 - It sits over the part it is about, which blurs (3 px) and dims (55%) and becomes truly disabled. The pill is a live status (`role="status"`) linked to the affected control with `aria-describedby`.
-- Messages in use (wording approved 2026-12-15). Over the speed row while on: "Speed is fixed on live streams", "Speed can't change on this page", "Speed couldn't change. Try again", "Speed couldn't be reset". Under the orb while off: "AudioMod can't run on this page" (the orb dim and disabled), "This tab is already being captured", "AudioMod couldn't start here", "Speed couldn't be restored here", "AudioMod couldn't load. Reopen it". A message about a condition stays while it is true; one about a failed action stays until the next action on that part; none disappears on a timer. Normal notes (no player yet, speed applies to every player) get no pill.
+- Messages in use (wording approved 2026-12-15). Over the speed row while on: "Speed is fixed on live streams", "Speed can't change on this page", "Speed couldn't change. Try again", "Restart AudioMod to change speed", "Speed couldn't be reset". Under the orb while off: "AudioMod can't run on this page" (the orb dim and unavailable), "Stop the other capture, then retry", "AudioMod couldn't start. Try again", "Speed couldn't be restored here", "AudioMod couldn't load. Reopen it". A message about a condition stays while it is true; one about a failed action stays until the next action on that part; none disappears on a timer. Normal notes (no player yet, speed applies to every player) get no pill.
 - If a message is ever too wide (a fallback font, zoom), it wraps evenly inside the popup rather than running off the edge.
 
 ### Popup states

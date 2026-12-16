@@ -83,10 +83,10 @@ describe("equalizer curve", () => {
 		});
 	});
 
-	it("fills the area under the curve down to the bottom", () => {
+	it("fills between the curve and the 0 dB line, so a flat EQ has no fill (F16)", () => {
 		const { line, fill } = eqCurve([2, 2, 2, 2, 2, 2]);
 
 		expect(fill.startsWith(line)).toBe(true);
-		expect(fill.endsWith("L284,140 L12,140 Z")).toBe(true);
+		expect(fill.endsWith("L284,70 L12,70 Z")).toBe(true);
 	});
 });

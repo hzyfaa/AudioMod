@@ -3,7 +3,9 @@ import { emptyAudioState, emptyMediaState } from "./emptyState.js";
 import { EQ_POINT_X, eqCurve } from "./eqCurve.js";
 import {
 	MESSAGES,
+	pageCantRun,
 	speedConditionMessage,
+	speedFailureMessage,
 	startFailureMessage,
 } from "./messages.js";
 import { createOrb } from "./orb.js";
@@ -234,10 +236,12 @@ function updateControls() {
 	// (aria-disabled) and their presses ignored: disabling the focused button
 	// would drop the keyboard focus.
 	orb.dataset.state = orbState();
-	orb.setAttribute(
-		"aria-label",
-		active ? "Stop AudioMod on this tab" : "Start AudioMod on this tab",
-	);
+	const orbName = active ? "Stop AudioMod on this tab" : "Start AudioMod on this tab";
+	orb.setAttribute("aria-label", orbName);
+	// The same words as a hover tooltip, so the orb says it is the Start/Stop
+	// button without any text on it (critique F5). Identical to the name, so
+	// screen readers don't read it twice.
+	orb.title = orbName;
 	// Can't run on this page: the orb is dim and its presses ignored, but it
 	// stays focusable so keyboard and screen-reader users keep their place
 	// (its pill, via aria-describedby, says why).
@@ -536,7 +540,7 @@ async function sendSpeed(value) {
 	} catch (error) {
 		nextSpeed = null;
 		logProblem(error);
-		speedProblem = MESSAGES.speedFailed;
+		speedProblem = speedFailureMessage(error?.message);
 
 		try {
 			render(await request("status"));
@@ -588,6 +592,8 @@ async function init() {
 		}
 
 		tabId = tab.id;
+		// Chrome's own pages: dim the orb now rather than after a press.
+		cantRun = pageCantRun(tab.url);
 	} catch (error) {
 		// Every control stays disabled because busy is still true.
 		logProblem(error);

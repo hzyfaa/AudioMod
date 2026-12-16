@@ -23,8 +23,9 @@ export function pointY(gain) {
 
 const fixed = (value) => value.toFixed(1);
 
-// SVG path data for gains (one per band, in dB): the line, the area under it
-// down to the bottom (fill), and the six points.
+// SVG path data for gains (one per band, in dB): the line, the area between
+// it and the 0 dB line (fill: above for a boost, below for a cut, nothing for
+// a flat EQ; critique F16), and the six points.
 export function eqCurve(gains) {
 	const xs = EQ_POINT_X;
 	const ys = gains.map(pointY);
@@ -65,7 +66,7 @@ export function eqCurve(gains) {
 
 	return {
 		line,
-		fill: `${line} L${xs[n - 1]},${EQ_CURVE_HEIGHT} L${xs[0]},${EQ_CURVE_HEIGHT} Z`,
+		fill: `${line} L${xs[n - 1]},${ZERO_Y} L${xs[0]},${ZERO_Y} Z`,
 		points: xs.map((x, i) => ({ x, y: ys[i] })),
 	};
 }

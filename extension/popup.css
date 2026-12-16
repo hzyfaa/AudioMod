@@ -35,7 +35,7 @@
 	--mark-white: #ffffff;
 
 	/* Shades built from those colours (DESIGN.md "Neutral"). */
-	--track: rgb(255 255 255 / 0.09);
+	--track: rgb(255 255 255 / 0.16);
 	--default-mark: rgb(255 255 255 / 0.4);
 	--pill-background: rgb(14 12 32 / 0.82);
 	--pill-border: rgb(255 255 255 / 0.14);

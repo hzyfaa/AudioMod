@@ -116,7 +116,7 @@
 				     screen readers use the sliders. -->
 				<fieldset id="equalizer" class="group" disabled>
 					<legend>Equalizer</legend>
-					<span class="eq-range caption" aria-hidden="true">±12 dB</span>
+					<span class="eq-range caption" aria-hidden="true">Hz · ±12 dB</span>
 
 					<div class="eq-area">
 						<svg
@@ -127,9 +127,18 @@
 							aria-hidden="true"
 						>
 							<defs>
-								<linearGradient id="eq-fill-gradient" x1="0" y1="0" x2="0" y2="1">
+								<!-- Strongest at ±12 dB, clear at the 0 dB line (y 70). -->
+								<linearGradient
+									id="eq-fill-gradient"
+									gradientUnits="userSpaceOnUse"
+									x1="0"
+									y1="12"
+									x2="0"
+									y2="128"
+								>
 									<stop offset="0" stop-opacity="0.55" />
-									<stop offset="1" stop-opacity="0" />
+									<stop offset="0.5" stop-opacity="0" />
+									<stop offset="1" stop-opacity="0.55" />
 								</linearGradient>
 							</defs>
 							<g class="eq-band-lines">

@@ -184,6 +184,33 @@ describe("popup stylesheet", () => {
 		expect(range).toMatch(/border-radius:\s*var\(--radius-focus\)/);
 	});
 
+	it("draws the empty part of a bar at white 16% (critique F14)", () => {
+		expect(css).toMatch(/--track:\s*rgb\(255 255 255 \/ 0\.16\)/);
+		expect(read("DESIGN.md")).toMatch(/\*\*Track\*\* \(white at 16%\)/);
+	});
+
+	it("names both EQ units once, in the note at the top right (critique F15)", () => {
+		// The band labels stay bare numbers; the note says what the axes are.
+		const labels = [...popupDocument().querySelectorAll(".eq-scale span")];
+		expect(labels.map((label) => label.textContent)).toEqual([
+			"60", "150", "400", "1k", "2.4k", "15k",
+		]);
+		expect(popupDocument().querySelector(".eq-range").textContent).toBe("Hz · ±12 dB");
+	});
+
+	it("fades the EQ fill from the curve's extremes to the 0 dB line (F16)", () => {
+		const gradient = popupDocument().querySelector("#eq-fill-gradient");
+		expect(gradient.getAttribute("gradientUnits")).toBe("userSpaceOnUse");
+		// From +12 dB (y 12) to −12 dB (y 128), clear at 0 dB (y 70).
+		expect([gradient.getAttribute("y1"), gradient.getAttribute("y2")]).toEqual(["12", "128"]);
+		expect(
+			[...gradient.querySelectorAll("stop")].map((stop) => [
+				stop.getAttribute("offset"),
+				stop.getAttribute("stop-opacity"),
+			]),
+		).toEqual([["0", "0.55"], ["0.5", "0"], ["1", "0.55"]]);
+	});
+
 	it("sizes the popup to a fixed 360 × 600 px", () => {
 		const body = css.match(/(?:^|\n)body\s*{([^}]*)}/)?.[1] ?? "";
 

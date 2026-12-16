@@ -141,6 +141,18 @@ describe("popup message pill over the speed row", () => {
 		});
 	});
 
+	it("asks for a restart when the session can't change speed", async () => {
+		request.mockRejectedValueOnce(
+			new Error("Stop and restart AudioMod to enable speed control."),
+		);
+
+		fireEvent.input($("#speed"), { target: { value: "0.75" } });
+
+		await waitFor(() => {
+			expect(speedMessage()).toBe("Restart AudioMod to change speed");
+		});
+	});
+
 	it("says a speed change didn't apply, until the next speed change", async () => {
 		request.mockRejectedValueOnce(
 			new Error("A player did not accept the requested speed."),
@@ -182,6 +194,30 @@ describe("popup message pill under the orb", () => {
 		});
 	}
 
+	it("knows from the tab's address that AudioMod can't run, before any press (F7)", async () => {
+		state = { ...state, active: false };
+		await openPopup([{ id: TAB_ID, url: "chrome://extensions/" }]);
+
+		await waitFor(() => {
+			expect(orbMessage()).toBe("AudioMod can't run on this page");
+		});
+		expect($("#orb").getAttribute("aria-disabled")).toBe("true");
+		expect($("#orb").hasAttribute("data-unavailable")).toBe(true);
+
+		fireEvent.click($("#orb"));
+		expect(request.mock.calls.some(([message]) => message.type === "start")).toBe(false);
+	});
+
+	it("doesn't guess from an ordinary address", async () => {
+		state = { ...state, active: false };
+		await openPopup([{ id: TAB_ID, url: "https://www.youtube.com/watch?v=x" }]);
+
+		await waitFor(() => {
+			expect($("#orb").getAttribute("aria-disabled")).toBe("false");
+		});
+		expect(orbMessage()).toBe("");
+	});
+
 	it("says AudioMod can't run on this page, under a dim orb that keeps focus", async () => {
 		await showOff();
 		request.mockRejectedValueOnce(new Error("Chrome pages cannot be captured."));
@@ -216,7 +252,7 @@ describe("popup message pill under the orb", () => {
 		fireEvent.click($("#orb"));
 
 		await waitFor(() => {
-			expect(orbMessage()).toBe("This tab is already being captured");
+			expect(orbMessage()).toBe("Stop the other capture, then retry");
 		});
 		expect($("#orb").getAttribute("aria-disabled")).toBe("false");
 		expect($("#orb").hasAttribute("data-unavailable")).toBe(false);

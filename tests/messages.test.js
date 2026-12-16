@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
 	MESSAGES,
+	pageCantRun,
 	speedConditionMessage,
+	speedFailureMessage,
 	startFailureMessage,
 } from "../extension/messages.js";
 
@@ -28,6 +30,24 @@ describe("popup messages", () => {
 		}
 	});
 
+	it("recognises the pages Chrome never lets AudioMod run on (F7)", () => {
+		for (const url of [
+			"chrome://extensions/",
+			"chrome-extension://abc/popup.html",
+			"https://chromewebstore.google.com/detail/x",
+			"https://chrome.google.com/webstore/category/extensions",
+			"view-source:https://example.com",
+			"devtools://devtools/bundled/inspector.html",
+			"edge://settings",
+			"about:blank",
+		]) {
+			expect(pageCantRun(url), url).toBe(true);
+		}
+		for (const url of ["https://www.youtube.com/", "http://localhost:5173/", "file:///a.html", undefined, ""]) {
+			expect(pageCantRun(url), String(url)).toBe(false);
+		}
+	});
+
 	it("says when the tab is already being captured", () => {
 		expect(
 			startFailureMessage("Cannot capture a tab with an active stream."),
@@ -45,6 +65,21 @@ describe("popup messages", () => {
 			MESSAGES.cantStart,
 		);
 		expect(startFailureMessage(undefined)).toBe(MESSAGES.cantStart);
+	});
+
+	it("says what to do next when Start fails (critique F9, F10)", () => {
+		expect(MESSAGES.alreadyCaptured).toBe("Stop the other capture, then retry");
+		expect(MESSAGES.cantStart).toBe("AudioMod couldn't start. Try again");
+	});
+
+	it("asks for a restart, not a retry, when only a restart can fix speed (F13)", () => {
+		expect(
+			speedFailureMessage("Stop and restart AudioMod to enable speed control."),
+		).toBe("Restart AudioMod to change speed");
+		expect(speedFailureMessage("A player did not accept the requested speed.")).toBe(
+			MESSAGES.speedFailed,
+		);
+		expect(speedFailureMessage(undefined)).toBe(MESSAGES.speedFailed);
 	});
 
 	it("explains why speed can't change on this tab", () => {
