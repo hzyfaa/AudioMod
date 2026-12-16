@@ -181,6 +181,7 @@ input {
 }
 
 .orb-row {
+	position: relative;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -295,7 +296,10 @@ input {
 
 /* Under the orb (while off): a little below the dust. */
 #orb-message {
-	margin-top: 22px;
+	position: absolute;
+	top: calc(100% + 22px);
+	right: 0;
+	left: 0;
 }
 
 /* Over the speed row: the row blurs and dims, the pill sits on top. */
@@ -310,8 +314,8 @@ input {
 	pointer-events: none;
 }
 
-.slider.speed[data-message] > .slider-head,
-.slider.speed[data-message] > .bar {
+.slider.speed[data-message]:not(:focus-within) > .slider-head,
+.slider.speed[data-message]:not(:focus-within) > .bar {
 	filter: blur(3px);
 	opacity: 0.55;
 }
@@ -593,6 +597,9 @@ input {
 
 #popup[data-ui="off"] .controls {
 	visibility: hidden;
+	/* The hidden groups drift 14 px down; clipping keeps that from making
+	   the off popup taller than 600 px (and scrollable). */
+	overflow: clip;
 	transition: visibility 0s linear 0.22s;
 }
 
@@ -605,6 +612,60 @@ input {
 		filter 0.2s ease-in,
 		transform 0.22s ease-in;
 	transition-delay: 0s;
+}
+
+/* Reduce motion (DESIGN.md "Motion"): no rise, blur, drift or spring.
+   The orb takes its place at once (orb.js also keeps the dust still), and
+   the groups and Reset all only fade, in 0.15 s. */
+@media (prefers-reduced-motion: reduce) {
+	.orb-row,
+	#popup[data-ui="off"] .orb-row {
+		transition: none;
+	}
+
+	.controls .group {
+		transition: opacity 0.15s linear;
+		transition-delay: 0s;
+	}
+
+	/* As specific as the per-group delay rules above, and later, so all
+	   three groups fade together. */
+	.controls .group:nth-child(n) {
+		transition-delay: 0s;
+	}
+
+	#popup[data-ui="off"] .controls .group {
+		filter: none;
+		transform: none;
+		transition: opacity 0.15s linear;
+	}
+
+	#popup[data-ui="off"] .controls {
+		transition: visibility 0s linear 0.15s;
+	}
+
+	.text-button {
+		transition:
+			opacity 0.15s linear,
+			color 0.15s;
+	}
+
+	#popup[data-ui="off"] .text-button {
+		transition:
+			opacity 0.15s linear,
+			visibility 0s linear 0.15s;
+	}
+}
+
+/* A large Chrome zoom makes the popup's visible height short (at 200% only
+   300 CSS px show), and 220 px down would leave the off-state orb mostly out
+   of view. There it is centred in the visible height instead: the orb's
+   centre sits 80 px from the top when on, so it moves down 50vh − 80 px.
+   At normal zoom (600 px tall) this rule doesn't apply. */
+@media (max-height: 500px) {
+	#popup[data-ui="off"] .orb-row {
+		transform: translateY(max(0px, calc(50vh - 80px)));
+	}
 }
 
 /* The first state the popup shows appears at once (popup.js sets this). */

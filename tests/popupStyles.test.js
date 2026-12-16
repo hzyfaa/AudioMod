@@ -102,6 +102,63 @@ describe("popup stylesheet", () => {
 		expect(group).not.toMatch(/border(?!-radius:\s*0)|box-shadow|backdrop-filter/);
 	});
 
+	it("turns the reveal into 0.15 s fades under reduced motion", () => {
+		// The @media block, up to the next top-level comment or block.
+		const start = css.indexOf("@media (prefers-reduced-motion: reduce)");
+		expect(start).toBeGreaterThan(-1);
+		const block = css.slice(start, css.indexOf("\n}\n", start));
+
+		// The orb doesn't rise or sink; the groups only fade.
+		expect(block).toMatch(/\.orb-row[^{]*{[^}]*transition:\s*none/);
+		const groups = block.match(/\.controls \.group\s*{([^}]*)}/)?.[1] ?? "";
+		expect(groups).toMatch(/transition:\s*opacity 0\.15s/);
+		expect(groups).not.toMatch(/filter|transform 0|cubic-bezier/);
+		const offGroups =
+			block.match(/data-ui="off"\] \.controls \.group\s*{([^}]*)}/)?.[1] ?? "";
+		expect(offGroups).toMatch(/filter:\s*none/);
+		expect(offGroups).toMatch(/transform:\s*none/);
+	});
+
+	it("drops the one-after-another delays under reduced motion", () => {
+		// Each group's delay is set by .controls .group:nth-child(n), which
+		// outranks a plain .controls .group; the reduced-motion rule has to
+		// match at least that closely and come later to win.
+		const start = css.indexOf("@media (prefers-reduced-motion: reduce)");
+		const block = css.slice(start, css.indexOf("\n}\n", start));
+
+		expect(block).toMatch(
+			/\.controls \.group:nth-child\(n\)\s*{[^}]*transition-delay:\s*0s/,
+		);
+	});
+
+	it("keeps the speed row sharp while its slider has keyboard focus", () => {
+		// A message about a failed step leaves the slider usable; blurring it
+		// would blur the focus ring too.
+		expect(css).toMatch(/\.slider\.speed\[data-message\]:not\(:focus-within\) > \.bar/);
+	});
+
+	it("keeps the off popup within 600 px", () => {
+		// The pill under the orb takes no room in the layout, and the hidden
+		// groups' 14 px drift can't stretch the page while off.
+		const message = css.match(/(?:^|\n)#orb-message\s*{([^}]*)}/)?.[1] ?? "";
+		expect(message).toMatch(/position:\s*absolute/);
+
+		const offControls =
+			css.match(/#popup\[data-ui="off"\] \.controls\s*{([^}]*)}/)?.[1] ?? "";
+		expect(offControls).toMatch(/overflow:\s*clip/);
+	});
+
+	it("keeps the off-state orb in view when Chrome zoom makes the popup short", () => {
+		const start = css.indexOf("@media (max-height:");
+		expect(start).toBeGreaterThan(-1);
+		const block = css.slice(start, css.indexOf("\n}\n", start));
+
+		// Centred in the visible height instead of 220 px down.
+		expect(block).toMatch(
+			/data-ui="off"\] \.orb-row\s*{[^}]*translateY\(max\(0px, calc\(50vh - 80px\)\)\)/,
+		);
+	});
+
 	it("sizes the popup to a fixed 360 × 600 px", () => {
 		const body = css.match(/(?:^|\n)body\s*{([^}]*)}/)?.[1] ?? "";
 
