@@ -90,7 +90,12 @@ describe("website sliders (DESIGN.md \"Sliders\")", () => {
   });
 
   it("is easy to touch: 44 px tall on touch screens, and vertical swipes scroll", () => {
-    const coarse = css.match(/@media \(pointer: coarse\)\s*{([\s\S]*?)\n {2}}/)?.[1] ?? "";
+    // Every touch-screen block, wherever it is in the file.
+    const coarse = [
+      ...css.matchAll(/@media \(pointer: coarse\)\s*{([\s\S]*?)\n {2}}/g),
+    ]
+      .map((block) => block[1])
+      .join("\n");
 
     expect(coarse).toMatch(/\.bar input\[type="range"\]\s*{[^}]*height:\s*44px/);
     expect(css).toMatch(/\.bar input\[type="range"\]\s*{[^}]*touch-action:\s*pan-y/);

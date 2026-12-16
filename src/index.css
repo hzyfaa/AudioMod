@@ -171,6 +171,126 @@
     pointer-events: none;
   }
 
+  /* ---- Buttons ----
+     The first page's one button: an indigo pill (white on Fill Deep, 6.4:1).
+     Never teal (The Teal Is Rare Rule). */
+  .choose-button {
+    min-height: 44px;
+    padding: 0 24px;
+    border-radius: 999px;
+    background: var(--fill-deep);
+    color: var(--mark-white);
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      background-color 0.2s ease-out,
+      transform 0.2s ease-out;
+  }
+
+  .choose-button:hover {
+    background: var(--indigo-glow);
+  }
+
+  /* A quiet text button, like the popup's Reset all: Label Mist, lighter on
+     hover, the focus ring rounded. */
+  .text-button {
+    min-height: 32px;
+    padding: 0 8px;
+    border-radius: 8px;
+    color: var(--label-mist);
+    font-size: 14px;
+    cursor: pointer;
+    transition: color 0.2s ease-out;
+  }
+
+  .text-button:hover {
+    color: var(--text-moon);
+  }
+
+  /* Play/pause: a 48 px indigo circle with a solid white icon. */
+  .play-button {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--fill-deep);
+    color: var(--mark-white);
+    cursor: pointer;
+    transition:
+      background-color 0.2s ease-out,
+      transform 0.2s ease-out;
+  }
+
+  .play-button:hover {
+    background: var(--indigo-glow);
+  }
+
+  .play-button svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* The triangle's weight sits left of its box; nudge it to look centred. */
+  .play-button svg.lucide-play {
+    transform: translateX(1px);
+  }
+
+  .choose-button:active,
+  .play-button:active {
+    transform: scale(0.96);
+  }
+
+  @media (pointer: coarse) {
+    .text-button {
+      min-height: 44px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .choose-button,
+    .text-button,
+    .play-button {
+      transition-duration: 0.15s;
+    }
+
+    .choose-button:active,
+    .play-button:active {
+      transform: none;
+    }
+  }
+
+  /* ---- Playback row: play/pause beside the scrubber, times under the bar ---- */
+  .transport {
+    width: 100%;
+    max-width: 24rem;
+  }
+
+  .transport-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  /* The bar's centre lines up with the button's: 48 px button, 24 px bar
+     input (44 px on touch screens, pulled back to 24). */
+  .transport-bar {
+    flex: 1;
+    min-width: 0;
+    padding-top: 12px;
+  }
+
+  .transport-times {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--caption-dusk);
+    font-variant-numeric: tabular-nums;
+  }
+
   /* ---- Effect slider: name and value on one line, the bar below ----
      The popup's type character at the website's size: 15 px instead of
      13 px, values in tabular figures so they don't jump. */

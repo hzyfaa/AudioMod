@@ -1,11 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAudio } from "@/hooks/useAudio";
 import { OrbPicture } from "@/components/audio/OrbPicture";
 import { UploadButton } from "@/components/audio/UploadButton";
 import { SpeedSlider } from "@/components/controls/SpeedSlider";
 import { ProgressBar } from "@/components/controls/ProgressBar";
 import { ReverbSlider } from "@/components/controls/ReverbSlider";
-import { Button } from "@/components/ui/button";
 import { Info, Play, Pause } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { VolumeSlider } from "@/components/controls/VolumeSlider";
@@ -42,6 +41,27 @@ export function AudioPlayer() {
     updateReverb(value);
   };
 
+  // When the first file is in, the button the focus was on is gone; Play
+  // is the next step. (A file changed with "Change file" keeps the focus
+  // there.)
+  const playRef = useRef<HTMLButtonElement>(null);
+  const hasFile = audioFile !== null;
+  useEffect(() => {
+    if (hasFile && document.activeElement === document.body) {
+      playRef.current?.focus();
+    }
+  }, [hasFile]);
+
+  const errorPill = error && (
+    <p
+      role="alert"
+      className="flex max-w-full items-center gap-2 rounded-full border border-hairline bg-pill-ink/82 px-3.5 py-2 text-[13px] text-text-moon"
+    >
+      <Info aria-hidden="true" className="size-3.5 shrink-0 text-eq-line" />
+      {error}
+    </p>
+  );
+
   // One column on phones; from 768 px, once a file is loaded, the player
   // sits on the left and the effects on the right. min-w-0 lets each column
   // shrink below its content's natural width, so nothing pushes the page
@@ -57,45 +77,46 @@ export function AudioPlayer() {
         aria-label="Player"
         className="flex min-w-0 flex-col items-center gap-6"
       >
-        {/* The orb belongs to a loaded file: the first page is just the
-            upload (user, 2026-12-16). */}
-        {audioFile && (
-          <OrbPicture playing={isPlaying} speed={speed} reverb={reverb} />
-        )}
-        <UploadButton onUpload={uploadAudio} />
         <audio preload="metadata" ref={audioRef} src={audioFile ?? undefined} />
-        {error && (
-          <p
-            role="alert"
-            className="flex max-w-full items-center gap-2 rounded-full border border-hairline bg-pill-ink/82 px-3.5 py-2 text-[13px] text-text-moon"
-          >
-            <Info
-              aria-hidden="true"
-              className="size-3.5 shrink-0 text-eq-line"
-            />
-            {error}
-          </p>
-        )}
-        {audioFile && (
+        {audioFile ? (
           <>
-            {/* Song title: long names wrap, even mid-word, instead of
-                widening the page. */}
-            <p className="w-full text-center text-lg font-medium text-balance text-text-moon [overflow-wrap:anywhere]">
-              {fileName}
-            </p>
-            <Button
-              aria-label={isPlaying ? "Pause" : "Play"}
-              size="icon"
-              className="rounded-full cursor-pointer hover:scale-105 transition-transform"
-              onClick={togglePlayback}
-            >
-              {isPlaying ? <Pause size={36} /> : <Play size={36} />}
-            </Button>
+            {/* The orb belongs to a loaded file: the first page is just the
+                button (user, 2026-12-16). */}
+            <OrbPicture playing={isPlaying} speed={speed} reverb={reverb} />
+            <div className="flex w-full flex-col items-center gap-1">
+              {/* Song title: long names wrap, even mid-word, instead of
+                  widening the page. */}
+              <p className="w-full text-center text-lg font-medium text-balance text-text-moon [overflow-wrap:anywhere]">
+                {fileName}
+              </p>
+              <UploadButton variant="change" onUpload={uploadAudio} />
+            </div>
+            {errorPill}
             <ProgressBar
               currentTime={progress}
               duration={duration}
               onSeek={seek}
+              before={
+                <button
+                  ref={playRef}
+                  type="button"
+                  className="play-button"
+                  aria-label={isPlaying ? "Pause" : "Play"}
+                  onClick={togglePlayback}
+                >
+                  {isPlaying ? (
+                    <Pause aria-hidden="true" fill="currentColor" />
+                  ) : (
+                    <Play aria-hidden="true" fill="currentColor" />
+                  )}
+                </button>
+              }
             />
+          </>
+        ) : (
+          <>
+            <UploadButton onUpload={uploadAudio} />
+            {errorPill}
           </>
         )}
       </section>
