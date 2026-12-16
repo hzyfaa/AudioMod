@@ -182,16 +182,25 @@ describe("popup message pill under the orb", () => {
 		});
 	}
 
-	it("says AudioMod can't run on this page, under a dim, disabled orb", async () => {
+	it("says AudioMod can't run on this page, under a dim orb that keeps focus", async () => {
 		await showOff();
 		request.mockRejectedValueOnce(new Error("Chrome pages cannot be captured."));
 
+		$("#orb").focus();
 		fireEvent.click($("#orb"));
 
 		await waitFor(() => {
 			expect(orbMessage()).toBe("AudioMod can't run on this page");
 		});
-		expect($("#orb").disabled).toBe(true);
+		// Marked unavailable rather than disabled, so keyboard focus stays put.
+		expect($("#orb").disabled).toBe(false);
+		expect($("#orb").getAttribute("aria-disabled")).toBe("true");
+		expect($("#orb").hasAttribute("data-unavailable")).toBe(true);
+		expect(document.activeElement).toBe($("#orb"));
+
+		const sent = request.mock.calls.length;
+		fireEvent.click($("#orb"));
+		expect(request.mock.calls.length).toBe(sent);
 		expect($("#orb").getAttribute("aria-describedby")).toBe("orb-message");
 		expect($("#popup").dataset.ui).toBe("off");
 		expect($("#status").textContent).toBe("AudioMod is off for this tab");
@@ -209,7 +218,8 @@ describe("popup message pill under the orb", () => {
 		await waitFor(() => {
 			expect(orbMessage()).toBe("This tab is already being captured");
 		});
-		expect($("#orb").disabled).toBe(false);
+		expect($("#orb").getAttribute("aria-disabled")).toBe("false");
+		expect($("#orb").hasAttribute("data-unavailable")).toBe(false);
 
 		fireEvent.click($("#orb"));
 		expect(orbMessage()).toBe("");

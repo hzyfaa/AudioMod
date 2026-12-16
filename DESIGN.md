@@ -185,7 +185,7 @@ Flat. There are no shadows and no borders around groups. Depth comes only from l
 - **Start:** the sphere atomizes: every dot springs outward to its free place (slight overshoot, then settle) and shrinks to fine dust (radius 0.35–1.0 px); colour flows from the centre to the edge; the indigo glow comes up.
 - **On:** no rotation. The cloud slowly changes shape (soft bulges form and melt, a gentle stretch and squash) and each dot drifts over the surface on its own axis. **Speed sets the tempo** (0.5× moves at half pace, 2× at double). **Reverb sets the spread:** the cloud grows from about 84 to 106 px across, up to 45% of the dots move to faint outer layers that repeat the shape 0.45 s and 0.9 s later (the echo), and up to 35% fade out. Changes follow a slider within about 0.4 s. Volume and EQ do not affect the orb.
 - **Stop:** the dots spring back to their resting places, the colour drains, the glow fades.
-- **Disabled (can't run here):** dots at 35% strength, no hover response, the button disabled and described by the message pill.
+- **Unavailable (can't run here):** dots at 35% strength, no hover response; the button stays focusable but is marked `aria-disabled` and ignores presses, and is described by the message pill.
 
 ### Sliders
 *Speed, reverb and volume as a slim filled bar: the fill is the value.*
@@ -222,7 +222,7 @@ Flat. There are no shadows and no borders around groups. Depth comes only from l
 - **Starting:** the orb atomizes and rises to the top; the groups blur in top to bottom. Hidden status: "Starting AudioMod on this tab".
 - **On:** the full popup. A fresh start shows the defaults (1.00, 0%, 100%, flat EQ). Hidden status: "AudioMod is on for this tab".
 - **Stopping:** the controls go away first, then the orb sinks back to the centre and condenses. Hidden status: "Stopping AudioMod".
-- **Can't run on this page:** the orb dim and disabled, one pill under it; nothing is focusable.
+- **Can't run on this page:** the orb dim and unavailable (focusable, presses ignored), one pill under it; nothing else is focusable.
 - **Speed unavailable (for example a live stream):** only the speed row blurs, with its pill; reverb, volume and EQ keep working.
 - **On, no player yet:** looks the same as On, with no message; speed is a tab setting and applies when a player starts. Hidden status: "No player yet; speed applies when one starts".
 - **Popup reopened during a session:** everything shows at once with this tab's values; no Start animation.

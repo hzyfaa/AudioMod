@@ -159,6 +159,11 @@ describe("popup stylesheet", () => {
 		);
 	});
 
+	it("dims the unavailable orb without disabling it", () => {
+		expect(css).toMatch(/#orb\[data-unavailable\] #orb-canvas\s*{[^}]*opacity:\s*0\.35/);
+		expect(css).not.toMatch(/#orb:disabled/);
+	});
+
 	it("sizes the popup to a fixed 360 × 600 px", () => {
 		const body = css.match(/(?:^|\n)body\s*{([^}]*)}/)?.[1] ?? "";
 

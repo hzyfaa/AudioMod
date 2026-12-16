@@ -156,20 +156,21 @@ input {
 	outline-offset: 4px;
 }
 
-/* Can't run on this page (DESIGN.md "Orb", disabled): the dust at 35%
-   strength, no hover, and the button truly disabled. */
-#orb:disabled {
-	cursor: default;
-}
-
-#orb:disabled #orb-canvas {
-	opacity: 0.35;
-}
-
 /* Busy (a command is running): presses are ignored, focus stays. */
 #orb[aria-disabled="true"],
 #reset[aria-disabled="true"] {
 	cursor: progress;
+}
+
+/* Can't run on this page (DESIGN.md "Orb", unavailable): the dust at 35%
+   strength and no hover. The orb stays focusable but ignores presses
+   (aria-disabled); this comes after the busy rule so its cursor wins. */
+#orb[data-unavailable] {
+	cursor: default;
+}
+
+#orb[data-unavailable] #orb-canvas {
+	opacity: 0.35;
 }
 
 /* ---- Layout (DESIGN.md "Layout") ----

@@ -232,9 +232,11 @@ function updateControls() {
 		"aria-label",
 		active ? "Stop AudioMod on this tab" : "Start AudioMod on this tab",
 	);
-	orb.setAttribute("aria-disabled", String(busy));
-	// Can't run on this page: the orb is dim and truly disabled.
-	orb.disabled = cantRun;
+	// Can't run on this page: the orb is dim and its presses ignored, but it
+	// stays focusable so keyboard and screen-reader users keep their place
+	// (its pill, via aria-describedby, says why).
+	orb.setAttribute("aria-disabled", String(busy || cantRun));
+	orb.toggleAttribute("data-unavailable", cantRun);
 	updateOrbDrawing();
 
 	resetButton.disabled = !active;
@@ -439,8 +441,8 @@ let pointerOver = false;
 let keyboardFocus = false;
 
 function updateOrbHover() {
-	// A disabled orb (can't run on this page) doesn't respond to hover.
-	orbDrawing.setHover(!orb.disabled && (pointerOver || keyboardFocus));
+	// An unavailable orb (can't run on this page) doesn't respond to hover.
+	orbDrawing.setHover(!cantRun && (pointerOver || keyboardFocus));
 }
 
 orb.addEventListener("pointerenter", () => {
@@ -461,7 +463,7 @@ orb.addEventListener("blur", () => {
 });
 
 orb.addEventListener("click", () => {
-	if (busy) return;
+	if (busy || cantRun) return;
 
 	void runCommand(active ? "stop" : "start");
 });
