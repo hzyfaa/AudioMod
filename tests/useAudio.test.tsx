@@ -124,7 +124,7 @@ describe("audio lifecycle", () => {
       new Error("Playback blocked"),
     );
     await act(() => controls.togglePlayback());
-    expect(controls.error).toMatch(/Could not play/);
+    expect(controls.error).toBe("Couldn't play this file. Try again");
     expect(controls.isPlaying).toBe(false);
     await act(() => controls.togglePlayback());
     expect(controls.error).toBeNull();
@@ -143,7 +143,7 @@ describe("audio lifecycle", () => {
     act(() => fireEvent.ended(audio));
     expect(controls.isPlaying).toBe(false);
     act(() => fireEvent.error(audio));
-    expect(controls.error).toMatch(/decoded/);
+    expect(controls.error).toBe("Can't read this file. Choose another");
   });
 
   it("does not start a new file when an older context-resume request completes", async () => {

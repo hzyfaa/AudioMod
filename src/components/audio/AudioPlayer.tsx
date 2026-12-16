@@ -52,10 +52,13 @@ export function AudioPlayer() {
     }
   }, [hasFile]);
 
+  // The quiet pill (DESIGN.md "Message pill"). Messages fit one line at
+  // 320 px; if one ever wraps (a larger font, zoom), the lines balance and
+  // the 18 px corners keep it a soft box rather than a stretched capsule.
   const errorPill = error && (
     <p
       role="alert"
-      className="flex max-w-full items-center gap-2 rounded-full border border-hairline bg-pill-ink/82 px-3.5 py-2 text-[13px] text-text-moon"
+      className="flex max-w-full items-center gap-2 rounded-[18px] border border-hairline bg-pill-ink/82 px-3.5 py-2 text-[13px] text-balance text-text-moon"
     >
       <Info aria-hidden="true" className="size-3.5 shrink-0 text-eq-line" />
       {error}
@@ -120,7 +123,7 @@ export function AudioPlayer() {
           </>
         )}
       </section>
-      {/* The effects appear once a file is uploaded. */}
+      {/* The effects appear once a file is chosen. */}
       {audioFile && (
         <section
           aria-label="Effects"

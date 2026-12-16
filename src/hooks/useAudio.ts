@@ -88,9 +88,7 @@ export function useAudio() {
     } catch {
       if (request === playbackRef.current.request) {
         setIsPlaying(false);
-        setError(
-          "Could not play this audio. Try again or choose another file.",
-        );
+        setError("Couldn't play this file. Try again");
       }
     } finally {
       if (request === playbackRef.current.request)
@@ -161,9 +159,7 @@ export function useAudio() {
       setIsPlaying(false);
       setDuration(0);
       setProgress(0);
-      setError(
-        "This file could not be decoded. Try a different audio file or format.",
-      );
+      setError("Can't read this file. Choose another");
     };
     audio.addEventListener("timeupdate", onTimeUpdate);
     audio.addEventListener("loadedmetadata", onMetadata);
