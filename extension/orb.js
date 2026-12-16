@@ -20,14 +20,19 @@ const RADIUS_REVERB = 11; // added at full reverb: about 106 px across
 const HOVER_GROWTH = 0.07;
 
 // Dust colours while on (DESIGN.md "Dust"): EQ line, EQ fill, dust violet,
-// teal glow and dust lilac.
-const DUST_COLOURS = [
+// teal glow and dust lilac. The canvas keeps its own copies of these tokens
+// (reading CSS every frame would be slow); tests/orb.test.js keeps them equal
+// to popup.css.
+export const DUST_COLOURS = [
 	[185, 178, 255],
 	[139, 124, 255],
 	[111, 99, 255],
 	[63, 214, 194],
 	[201, 168, 255],
 ];
+
+// The glow behind the sphere: the indigo glow token, copied the same way.
+export const GLOW_COLOUR = [88, 70, 230];
 
 // The light that falls on the condensed sphere, from the top left.
 const LIGHT = [-0.45, -0.55, 0.7];
@@ -276,9 +281,9 @@ export function drawOrb(context, dots, motion) {
 		);
 		glow.addColorStop(
 			0,
-			`rgba(88,70,230,${(0.36 * col * (1 - 0.3 * rv)).toFixed(3)})`,
+			`rgba(${GLOW_COLOUR},${(0.36 * col * (1 - 0.3 * rv)).toFixed(3)})`,
 		);
-		glow.addColorStop(1, "rgba(88,70,230,0)");
+		glow.addColorStop(1, `rgba(${GLOW_COLOUR},0)`);
 		context.fillStyle = glow;
 		context.fillRect(0, 0, ORB_CANVAS_SIZE, ORB_CANVAS_SIZE);
 	}

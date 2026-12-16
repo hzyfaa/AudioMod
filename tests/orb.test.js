@@ -8,7 +8,12 @@ import {
 	orbRadius,
 	settleMotion,
 	stepMotion,
+	DUST_COLOURS,
+	GLOW_COLOUR,
 } from "../extension/orb.js";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 // The orb's dust (DESIGN.md "Orb"). These are mock checks of the maths and the
 // drawing calls; how the orb looks and moves in Chrome is a browser check.
@@ -325,5 +330,29 @@ describe("orb animation loop", () => {
 		expect(orb.motion.rv).toBe(0.45);
 
 		orb.destroy();
+	});
+});
+
+// The canvas can't read CSS variables cheaply on every frame, so orb.js keeps
+// its own copies of the colour tokens; this keeps them equal to popup.css.
+describe("orb colours", () => {
+	const css = readFileSync(
+		join(dirname(fileURLToPath(import.meta.url)), "..", "extension", "popup.css"),
+		"utf8",
+	);
+	const token = (name) => {
+		const hex = css.match(new RegExp(`--${name}:\\s*#([0-9a-f]{6})`, "i"))?.[1];
+		expect(hex, `--${name}`).toBeDefined();
+		return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+	};
+
+	it("uses the dust colour tokens", () => {
+		expect(DUST_COLOURS).toEqual(
+			["eq-line", "eq-fill", "dust-violet", "teal-glow", "dust-lilac"].map(token),
+		);
+	});
+
+	it("uses the indigo glow token for the glow behind the sphere", () => {
+		expect(GLOW_COLOUR).toEqual(token("indigo-glow"));
 	});
 });

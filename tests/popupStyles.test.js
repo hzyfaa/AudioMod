@@ -164,6 +164,26 @@ describe("popup stylesheet", () => {
 		expect(css).not.toMatch(/#orb:disabled/);
 	});
 
+	it("spaces the message pill from tokens", () => {
+		const spacing = read("DESIGN.md").match(/^spacing:\n((?: {2}.+\n)+)/m)[1];
+		expect(spacing).toMatch(/^ {2}pill-gap: "8px"$/m);
+		expect(spacing).toMatch(/^ {2}message-gap: "22px"$/m);
+		expect(css).toMatch(/--space-pill-gap:\s*8px;/);
+		expect(css).toMatch(/--space-message:\s*22px;/);
+		expect(css).toMatch(/--pill-padding:\s*8px 14px;/);
+
+		const pill = css.match(/(?:^|\n)\.pill\s*{([^}]*)}/)[1];
+		expect(pill).toMatch(/gap:\s*var\(--space-pill-gap\)/);
+		expect(pill).toMatch(/padding:\s*var\(--pill-padding\)/);
+		const message = css.match(/(?:^|\n)#orb-message\s*{([^}]*)}/)[1];
+		expect(message).toMatch(/top:\s*calc\(100% \+ var\(--space-message\)\)/);
+	});
+
+	it("rounds the slider bars' focus ring like every other ring", () => {
+		const range = css.match(/(?:^|\n)\.bar input\[type="range"\]\s*{([^}]*)}/)[1];
+		expect(range).toMatch(/border-radius:\s*var\(--radius-focus\)/);
+	});
+
 	it("sizes the popup to a fixed 360 × 600 px", () => {
 		const body = css.match(/(?:^|\n)body\s*{([^}]*)}/)?.[1] ?? "";
 

@@ -684,6 +684,38 @@ describe("popup Reset all glide", () => {
 		);
 	});
 
+	it("tells screen readers the settings were reset, until the next Start or Stop", async () => {
+		const status = () => document.querySelector("#status").textContent;
+		await waitFor(() => {
+			expect(status()).toBe("AudioMod is on for this tab");
+		});
+
+		changeSettings();
+		fireEvent.click(document.querySelector("#reset"));
+
+		await waitFor(() => {
+			expect(status()).toBe("Settings reset to defaults");
+		});
+
+		// A volume change afterwards keeps it (nothing new to announce).
+		fireEvent.input(document.querySelector("#volume"), { target: { value: "90" } });
+		await wait(30);
+		expect(status()).toBe("Settings reset to defaults");
+
+		request.mockResolvedValueOnce({ ...state, active: false });
+		fireEvent.click(document.querySelector("#orb"));
+		await waitFor(() => {
+			expect(status()).toBe("AudioMod is off for this tab");
+		});
+
+		// Started again: the old reset is not said again.
+		request.mockResolvedValueOnce({ ...state, active: true });
+		fireEvent.click(document.querySelector("#orb"));
+		await waitFor(() => {
+			expect(status()).toBe("AudioMod is on for this tab");
+		});
+	});
+
 	it("jumps straight to the defaults when the system asks for reduced motion", async () => {
 		vi.stubGlobal("matchMedia", (query) => ({
 			matches: query.includes("reduce"),

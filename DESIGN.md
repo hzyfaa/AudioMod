@@ -51,6 +51,8 @@ spacing:
   row-gap: "14px"
   label-gap: "6px"
   inline-gap: "12px"
+  pill-gap: "8px"
+  message-gap: "22px"
 components:
   orb-button:
     size: "120px"
@@ -155,7 +157,7 @@ There is no heading, wordmark or large display text in the popup.
 ## Layout
 
 - **Popup:** 360 px wide and a fixed 600 px tall in every state (Chrome resizes a popup instantly when its content height changes, so the height never changes). Padding 20 px on all sides; content is 320 px wide.
-- **Order, top to bottom:** the orb row (the 120 px orb centred, Reset all at the top right), then the Slowed and reverb group (speed, reverb), the Volume row, and the Equalizer group, 10 px apart. With everything showing, content ends at about 538 px.
+- **Order, top to bottom:** the orb row (the 120 px orb centred, Reset all at the top right), then the Slowed and reverb group (speed, reverb), the Volume row, and the Equalizer group, 10 px apart. With everything showing, content ends at about 572 px.
 - **Off:** only the orb shows, moved down 220 px to the vertical centre of the popup. The controls keep their place in the layout but are hidden.
 - **Inside groups:** the Slowed and reverb pool has 16 px padding and 14 px between its two sliders; each slider has its label row 6 px above the bar. The Volume row is one line: label (52 px), slim bar, value (38 px, right-aligned), 12 px apart, 12 px × 16 px padding. The Equalizer pool has 14 px × 16 px padding, an 8 px gap, a 296 × 140 px curve, and the frequency scale under it.
 - Every control is visible at once, with no scrolling and no folded sections (Constraint in `docs/DESIGN_PLAN.md`).
@@ -212,7 +214,7 @@ Flat. There are no shadows and no borders around groups. Depth comes only from l
 
 ### Message pill
 *The only text that appears on its own, and only for a problem.*
-- A capsule in Pill Ink with a 1 px white-14% border, 8 × 14 px padding, a 14 px info icon (EQ Line stroke) and the message in Message type. One line, at most about 36 characters.
+- A capsule in Pill Ink with a 1 px white-14% border, 8 × 14 px padding, a 14 px info icon (EQ Line stroke) 8 px before the message in Message type. One line, at most about 36 characters. Under the orb it sits 22 px below the orb.
 - It sits over the part it is about, which blurs (3 px) and dims (55%) and becomes truly disabled. The pill is a live status (`role="status"`) linked to the affected control with `aria-describedby`.
 - Messages in use (wording approved 2026-12-15). Over the speed row while on: "Speed is fixed on live streams", "Speed can't change on this page", "Speed couldn't change. Try again", "Speed couldn't be reset". Under the orb while off: "AudioMod can't run on this page" (the orb dim and disabled), "This tab is already being captured", "AudioMod couldn't start here", "Speed couldn't be restored here", "AudioMod couldn't load. Reopen it". A message about a condition stays while it is true; one about a failed action stays until the next action on that part; none disappears on a timer. Normal notes (no player yet, speed applies to every player) get no pill.
 - If a message is ever too wide (a fallback font, zoom), it wraps evenly inside the popup rather than running off the edge.
@@ -220,7 +222,7 @@ Flat. There are no shadows and no borders around groups. Depth comes only from l
 ### Popup states
 - **Off (inactive tab):** only the orb, centred and condensed. Only the orb is focusable. Hidden status: "AudioMod is off for this tab".
 - **Starting:** the orb atomizes and rises to the top; the groups blur in top to bottom. Hidden status: "Starting AudioMod on this tab".
-- **On:** the full popup. A fresh start shows the defaults (1.00, 0%, 100%, flat EQ). Hidden status: "AudioMod is on for this tab".
+- **On:** the full popup. A fresh start shows the defaults (1.00, 0%, 100%, flat EQ). Hidden status: "AudioMod is on for this tab"; after a Reset all that fully worked, "Settings reset to defaults" until the next Start or Stop.
 - **Stopping:** the controls go away first, then the orb sinks back to the centre and condenses. Hidden status: "Stopping AudioMod".
 - **Can't run on this page:** the orb dim and unavailable (focusable, presses ignored), one pill under it; nothing else is focusable.
 - **Speed unavailable (for example a live stream):** only the speed row blurs, with its pill; reverb, volume and EQ keep working.

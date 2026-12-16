@@ -51,6 +51,7 @@ let cantRun = false; // Chrome won't let AudioMod run on this page
 let speedCondition = ""; // why speed can't change on this tab, if it can't
 let speedProblem = ""; // the last speed action that didn't work
 let orbProblem = ""; // the last Start/Stop (or loading) that didn't work
+let resetDone = false; // Reset all worked: said once, until the next Start/Stop
 
 // This tab's state for screen readers, in the visually hidden status line.
 const STATUS = {
@@ -59,6 +60,10 @@ const STATUS = {
 	noPlayer: "No player yet; speed applies when one starts",
 	start: "Starting AudioMod on this tab",
 	stop: "Stopping AudioMod",
+	// Reset all changes no text on screen, so it is said here (critique F4).
+	// It stays until the next Start or Stop rather than going back on a
+	// timer: putting the old text back would be announced too.
+	reset: "Settings reset to defaults",
 };
 
 // Writes text only when it changes, so screen readers don't hear the same
@@ -92,6 +97,7 @@ function updateStatus() {
 
 	if (pendingCommand === "start") text = STATUS.start;
 	else if (pendingCommand === "stop") text = STATUS.stop;
+	else if (active && resetDone) text = STATUS.reset;
 	else if (active) {
 		text = playerCount === 0 && speedAvailable ? STATUS.noPlayer : STATUS.on;
 	}
@@ -395,6 +401,7 @@ async function runCommand(type, extra = {}) {
 	if (type === "start" || type === "stop") {
 		pendingCommand = type;
 		orbProblem = "";
+		resetDone = false;
 	}
 	if (type === "reset") speedProblem = "";
 
@@ -404,8 +411,11 @@ async function runCommand(type, extra = {}) {
 		const state = await request(type, extra);
 
 		// Reset glides there; busy stays on until it lands.
-		if (type === "reset") await glideTo(state);
-		else render(state);
+		if (type === "reset") {
+			await glideTo(state);
+			// Not when the speed stayed: its pill says so instead.
+			resetDone = !state.warning;
+		} else render(state);
 
 		// Stop or Reset worked, but a player's speed didn't follow.
 		if (state.warning) {
