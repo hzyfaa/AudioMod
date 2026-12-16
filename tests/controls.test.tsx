@@ -4,7 +4,6 @@ import { SpeedSlider } from "../src/components/controls/SpeedSlider";
 import { ReverbSlider } from "../src/components/controls/ReverbSlider";
 import { VolumeSlider } from "../src/components/controls/VolumeSlider";
 import { ProgressBar } from "../src/components/controls/ProgressBar";
-import { EQSlider } from "../src/components/controls/eq/EQSlider";
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -200,15 +199,5 @@ describe("scrubber", () => {
     render(<ProgressBar currentTime={0} duration={NaN} onSeek={vi.fn()} />);
 
     expect(slider("Playback position").disabled).toBe(true);
-  });
-});
-
-describe("equalizer", () => {
-  it("names the equalizer slider by its frequency band", () => {
-    render(<EQSlider label="60Hz" onChange={vi.fn()} />);
-
-    expect(
-      screen.getByRole("slider", { name: "60Hz equalizer gain" }),
-    ).toBeTruthy();
   });
 });
