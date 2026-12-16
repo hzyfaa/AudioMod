@@ -1,4 +1,5 @@
-import { Slider } from "@/components/ui/slider";
+import { RangeBar } from "@/components/controls/RangeBar";
+
 
 interface ProgressBarProps {
   currentTime: number;
@@ -26,19 +27,19 @@ export function ProgressBar({
     ? Math.max(0, Math.min(currentTime, canSeek ? duration : 0))
     : 0;
   return (
-    <div className="max-w-sm w-full">
-      <Slider
+    <div className="w-full max-w-sm">
+      <RangeBar
         aria-label="Playback position"
+        slim
         disabled={!canSeek}
         min={0}
         max={canSeek ? duration : 1}
         step={0.1}
-        value={[safeTime]}
-        onValueChange={([v]) => {
-          onSeek(v);
-        }}
+        value={safeTime}
+        valueText={`${formatTime(safeTime)} of ${formatTime(duration)}`}
+        onValueChange={onSeek}
       />
-      <div className="mt-1 flex justify-between text-xs font-medium text-muted-foreground">
+      <div className="mt-1.5 flex justify-between text-xs text-caption-dusk tabular-nums">
         <span>{formatTime(currentTime)}</span>
         <span>{formatTime(duration)}</span>
       </div>

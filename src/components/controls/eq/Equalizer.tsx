@@ -12,8 +12,8 @@ interface EqualizerProps {
 
 export function Equalizer({ onChange }: EqualizerProps) {
   return (
-    <div className="bg-transparent p-4">
-      <div className="flex justify-between gap-4">
+    <div className="w-full max-w-md">
+      <div className="flex justify-between gap-1">
         {EQ_FREQUENCIES.map((frequency, i) => {
           const label = formatFrequency(frequency);
           return (

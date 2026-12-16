@@ -25,7 +25,7 @@ export function EQSlider({ label, onChange }: EQSliderProps) {
         onValueChange={handleChange}
         className="bg-neutral-700 rounded-full"
       />
-      <label className="text-xs font-medium text-gray-600">{label}</label>
+      <label className="text-[11px] text-caption-dusk tabular-nums">{label}</label>
     </div>
   );
 }

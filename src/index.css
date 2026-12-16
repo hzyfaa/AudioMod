@@ -1,120 +1,289 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
+/*
+ * AudioMod website styles. The colours and type are the popup's design tokens
+ * from the root DESIGN.md ("The Night Orb"); the layout is the website's own.
+ * tests/websiteStyles.test.ts checks the colours against DESIGN.md.
+ */
+
+/* Inter, the same variable font file the extension ships (SIL Open Font
+   License, extension/fonts/Inter-LICENSE.txt). Vite bundles it; nothing is
+   loaded from the internet. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../extension/fonts/InterVariable.woff2") format("woff2");
+}
+
+:root {
+  /* Colours (DESIGN.md "colors"). */
+  --night: #05050c;
+  --indigo-glow: #5846e6;
+  --teal-glow: #3fd6c2;
+  --pool-indigo: #6856ff;
+  --text-moon: #ecebf7;
+  --value-lavender: #dcdaf0;
+  --label-mist: #b4b2cf;
+  --caption-dusk: #9d9bb8;
+  --fill-deep: #4b3fd6;
+  --fill-bright: #7a6ff5;
+  --eq-line: #b9b2ff;
+  --eq-fill: #8b7cff;
+  --dust-violet: #6f63ff;
+  --dust-lilac: #c9a8ff;
+  --pill-ink: #0e0c20;
+  --mark-white: #ffffff;
+
+  /* Shades built from those colours (DESIGN.md "Neutral"). */
+  --track: rgb(255 255 255 / 0.16);
+  --hairline: rgb(255 255 255 / 0.14);
+
+  /* The names the shadcn components use, mapped onto the night palette. */
+  --radius: 0.625rem;
+  --background: var(--night);
+  --foreground: var(--text-moon);
+  --primary: var(--fill-deep);
+  --primary-foreground: var(--mark-white);
+  --secondary: rgb(255 255 255 / 0.08);
+  --secondary-foreground: var(--text-moon);
+  --accent: rgb(255 255 255 / 0.08);
+  --accent-foreground: var(--text-moon);
+  --muted: var(--track);
+  --muted-foreground: var(--caption-dusk);
+  --border: var(--hairline);
+  --input: var(--hairline);
+  --ring: var(--teal-glow);
+
+  color-scheme: dark;
+}
 
 @theme inline {
+  --font-sans: "Inter", system-ui, sans-serif;
+
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+
+  --color-night: var(--night);
+  --color-text-moon: var(--text-moon);
+  --color-value-lavender: var(--value-lavender);
+  --color-label-mist: var(--label-mist);
+  --color-caption-dusk: var(--caption-dusk);
+  --color-eq-line: var(--eq-line);
+  --color-pill-ink: var(--pill-ink);
+  --color-hairline: var(--hairline);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
-}
-
-:root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.141 0.005 285.823);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.141 0.005 285.823);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.141 0.005 285.823);
-  --primary: oklch(0.21 0.006 285.885);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.967 0.001 286.375);
-  --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
-  --accent: oklch(0.967 0.001 286.375);
-  --accent-foreground: oklch(0.21 0.006 285.885);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.92 0.004 286.32);
-  --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.705 0.015 286.067);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.141 0.005 285.823);
-  --sidebar-primary: oklch(0.21 0.006 285.885);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.967 0.001 286.375);
-  --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
-  --sidebar-border: oklch(0.92 0.004 286.32);
-  --sidebar-ring: oklch(0.705 0.015 286.067);
-}
-
-.dark {
-  --background: oklch(0.141 0.005 285.823);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.21 0.006 285.885);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.21 0.006 285.885);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.92 0.004 286.32);
-  --primary-foreground: oklch(0.21 0.006 285.885);
-  --secondary: oklch(0.274 0.006 286.033);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.274 0.006 286.033);
-  --muted-foreground: oklch(0.705 0.015 286.067);
-  --accent: oklch(0.274 0.006 286.033);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.552 0.016 285.938);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.21 0.006 285.885);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.274 0.006 286.033);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.552 0.016 285.938);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
+
+  html {
+    background: var(--night);
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
-    @apply bg-background text-foreground;
+    min-height: 100dvh;
+    /* No background here: html carries the night colour, and a body
+       background would paint over the light layer below. */
+    color: var(--label-mist);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* The popup's light, sized to the window and kept still while the page
+     scrolls: indigo from the top, faint teal from the bottom-right corner.
+     A fixed layer, because background-attachment: fixed is ignored on iOS. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(
+        120% 60% at 50% -12%,
+        color-mix(in srgb, var(--indigo-glow) 55%, transparent) 0%,
+        transparent 60%
+      ),
+      radial-gradient(
+        70% 40% at 100% 105%,
+        color-mix(in srgb, var(--teal-glow) 18%, transparent) 0%,
+        transparent 70%
+      );
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--indigo-glow) 60%, transparent);
+    color: var(--mark-white);
+  }
+
+  /* Keyboard focus: the popup's 2 px teal ring (DESIGN.md "Teal Is Rare"). */
+  :focus-visible {
+    outline: 2px solid var(--teal-glow);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* ---- Light pool (DESIGN.md "Light pool") ----
+     Each control group sits on an edgeless ellipse of indigo light that
+     fades to nothing inside the group's own box: no border, card or shadow
+     (The No Box Rule). */
+  .pool {
+    padding: 20px;
+    background: radial-gradient(
+      ellipse 62% 64% at 50% 50%,
+      color-mix(in srgb, var(--pool-indigo) 22%, transparent) 0%,
+      color-mix(in srgb, var(--pool-indigo) 8%, transparent) 45%,
+      transparent 78%
+    );
+  }
+
+  /* ---- Effect slider: name and value on one line, the bar below ----
+     The popup's type character at the website's size: 15 px instead of
+     13 px, values in tabular figures so they don't jump. */
+  .slider + .slider {
+    margin-top: 18px;
+  }
+
+  .slider-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin: 0 0 8px;
+    font-size: 15px;
+    line-height: 1.3;
+  }
+
+  .slider-head label {
+    color: var(--label-mist);
+  }
+
+  .slider-head output {
+    color: var(--value-lavender);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---- Slim bar (DESIGN.md "Sliders") ----
+     A real range input drawn as a bar: the fill is the value, with a 3 px
+     white end mark as the thumb. RangeBar sets --p (the filled share, 0 to
+     1); --mark places the 1 px default mark. The input is 24 px tall (44 px
+     on touch screens), the bar is drawn 14 px tall inside it (10 px slim). */
+  .bar {
+    --bar-height: 14px;
+    --bar-radius: 7px;
+    --thumb: 3px;
+
+    position: relative;
+  }
+
+  .bar.slim {
+    --bar-height: 10px;
+    --bar-radius: 5px;
+  }
+
+  .bar input[type="range"] {
+    /* The thumb's centre, where the fill ends. */
+    --fill-end: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--p, 0));
+
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 24px;
+    margin: 0;
+    border-radius: 8px;
+    background: transparent;
+    cursor: pointer;
+    /* Vertical swipes scroll the page; sideways ones move the bar. */
+    touch-action: pan-y;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .bar input[type="range"]::-webkit-slider-runnable-track {
+    height: var(--bar-height);
+    border-radius: var(--bar-radius);
+    background: linear-gradient(
+      90deg,
+      var(--fill-deep) 0%,
+      var(--fill-bright) var(--fill-end),
+      var(--track) var(--fill-end)
+    );
+  }
+
+  .bar input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: var(--thumb);
+    height: var(--bar-height);
+    border: 0;
+    border-radius: 2px;
+    background: var(--mark-white);
+  }
+
+  .bar input[type="range"]::-moz-range-track {
+    height: var(--bar-height);
+    border-radius: var(--bar-radius);
+    background: linear-gradient(
+      90deg,
+      var(--fill-deep) 0%,
+      var(--fill-bright) var(--fill-end),
+      var(--track) var(--fill-end)
+    );
+  }
+
+  .bar input[type="range"]::-moz-range-thumb {
+    width: var(--thumb);
+    height: var(--bar-height);
+    border: 0;
+    border-radius: 2px;
+    background: var(--mark-white);
+  }
+
+  .bar input[type="range"]:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  /* The default mark: 1 px, reaching 3 px above and below the bar. */
+  .bar[data-mark]::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--mark));
+    width: 1px;
+    height: calc(var(--bar-height) + 6px);
+    background: rgb(255 255 255 / 0.4);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  /* Touch screens: a 44 px tall target, pulled back 10 px above and below
+     so the label and the times sit as close to the bar as with a mouse. */
+  @media (pointer: coarse) {
+    .bar input[type="range"] {
+      height: 44px;
+      margin: -10px 0;
+    }
   }
 }
