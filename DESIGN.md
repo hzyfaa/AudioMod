@@ -37,6 +37,27 @@ typography:
     fontSize: "11px"
     fontWeight: 400
     fontFeature: "\"tnum\" 1"
+  web-title:
+    fontFamily: "Inter, system-ui, sans-serif"
+    fontSize: "18px"
+    fontWeight: 500
+  web-label:
+    fontFamily: "Inter, system-ui, sans-serif"
+    fontSize: "15px"
+    fontWeight: 400
+  web-button:
+    fontFamily: "Inter, system-ui, sans-serif"
+    fontSize: "15px"
+    fontWeight: 500
+  web-text-button:
+    fontFamily: "Inter, system-ui, sans-serif"
+    fontSize: "14px"
+    fontWeight: 400
+  web-caption:
+    fontFamily: "Inter, system-ui, sans-serif"
+    fontSize: "12px"
+    fontWeight: 400
+    fontFeature: "\"tnum\" 1"
 rounded:
   bar: "7px"
   bar-slim: "5px"
@@ -93,7 +114,7 @@ components:
 
 # Design System: AudioMod
 
-This file describes the **extension popup** designed in Stage 3 (steps 6–7, approved by the user on 2026-12-15). The mockups are in the private Claude Design canvas "AudioMod popup redesign" (pages 6.1–6.8 and "7 States"); the decision history is in `docs/DESIGN_PLAN.md`. Product requirements stay in `docs/PRODUCT.md`. The website (step 10) shares these colours, type and motion character, but not the popup's layout.
+This file describes the **extension popup** designed in Stage 3 (steps 6–7, approved by the user on 2026-12-15). The mockups are in the private Claude Design canvas "AudioMod popup redesign" (pages 6.1–6.8 and "7 States"); the decision history is in `docs/DESIGN_PLAN.md`. Product requirements stay in `docs/PRODUCT.md`. The website (step 10) shares these colours, type and motion character, but not the popup's layout; where it differs is in "Website" under Components. Outside that section, sizes, layout and the Do's and Don'ts are the popup's.
 
 ## Overview
 
@@ -252,6 +273,20 @@ State-driven only; nothing reacts to the music.
 | Message | blur and fade in or out | 0.2 s |
 | Reduce motion | no morphing, drift, blur, drift-up or spring; every change is a 0.15 s fade; the orb is a still picture (the reverb spread still shows, standing still) | 0.15 s |
 The orb animates only while the popup is open (one `requestAnimationFrame` loop drawing one canvas) and stops when it closes.
+
+### Website
+*The player page (`src/`). Everything not listed here is as in the popup: colours, light, pools, slim bars, the EQ curve, the orb's dust, the focus ring.*
+- **Layout:** one column from 320 px (at most 448 px wide), side padding at least 16 px and never inside the safe areas. From 768 px, once a file is loaded: two columns (at most 896 px), player left, effects right. The page scrolls; there is no fixed height. Pools have 20 px padding.
+- **First page:** only the "Choose an audio file" button, centred. No orb, heading or explanatory text (the `h1` is visually hidden).
+- **With a file:** orb picture, song name with "Change file" under it, the Playback row, then the effects (speed and reverb, volume, Equalizer).
+- **Type:** song name 18 px medium in Moon Text, wrapping even mid-word; labels and values 15 px; main button 15 px medium; "Change file" 14 px; times, EQ scale and EQ note 12 px tabular Caption Dusk. The message pill stays 13 px.
+- **Orb picture:** the popup's dust as a picture, not a button (`aria-hidden`), 180–300 px (56% of the window width). Condensed while paused, atomized while playing; tempo follows speed, spread follows reverb.
+- **Main button:** a capsule in Fill Deep with white text, at least 44 px tall, 24 px side padding; Indigo Glow on hover; 96% scale while pressed (none under "reduce motion").
+- **Text button ("Change file"):** Label Mist, Moon Text on hover, no background, 8 px radius; 32 px tall, 44 px on touch screens.
+- **Playback row:** a 48 px Fill Deep circle with a solid white 20 px play or pause icon (Indigo Glow on hover, pressed like the main button), 14 px before the slim scrubber, centred on the bar; elapsed and total time under the bar. At most 384 px wide. One group, named "Playback".
+- **Touch targets:** 44 px on touch screens: buttons, slider inputs (the drawn bar stays 14 or 10 px), EQ columns and point handles. A vertical swipe on a slider or an EQ column scrolls the page; an EQ point handle drags.
+- **Message pill:** the popup's pill, in the flow (under the button, or under "Change file"), with `role="alert"`; nothing blurs. 18 px radius, balanced lines if it ever wraps.
+- **Messages:** the problem, then what to do, no full stop, one line at 320 px, never the word "upload": "Not an audio file. Choose another", "That file is empty. Choose another", "Choose an audio file of 20 MB or less", "Couldn't play this file. Try again", "Can't read this file. Choose another".
 
 ## Do's and Don'ts
 
