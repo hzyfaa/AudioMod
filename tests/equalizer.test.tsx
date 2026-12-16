@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Equalizer } from "../src/components/controls/eq/Equalizer";
@@ -11,9 +12,25 @@ import { eqCurve } from "../extension/eqCurve.js";
 
 const NAMES = ["60 Hz", "150 Hz", "400 Hz", "1 kHz", "2.4 kHz", "15 kHz"];
 
+// The gains are held by the player; this holds them for the tests.
+function Held({ onChange }: { onChange: (index: number, value: number) => void }) {
+  const [gains, setGains] = useState([0, 0, 0, 0, 0, 0]);
+  return (
+    <Equalizer
+      gains={gains}
+      onChange={(index, value) => {
+        setGains((current) =>
+          current.map((gain, i) => (i === index ? value : gain)),
+        );
+        onChange(index, value);
+      }}
+    />
+  );
+}
+
 function setup() {
   const onChange = vi.fn();
-  const view = render(<Equalizer onChange={onChange} />);
+  const view = render(<Held onChange={onChange} />);
   // jsdom lays nothing out: the curve's area is 140 px tall from y = 0.
   const area = view.container.querySelector(".eq-area") as HTMLElement;
   area.getBoundingClientRect = () =>

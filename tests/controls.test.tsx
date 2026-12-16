@@ -1,3 +1,4 @@
+import { useState, type ComponentType } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SpeedSlider } from "../src/components/controls/SpeedSlider";
@@ -20,6 +21,28 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// The sliders are controlled by the player; this holds the value for them.
+function Held({
+  of: Slider,
+  initial,
+  onChange,
+}: {
+  of: ComponentType<{ value: number; onChange: (value: number) => void }>;
+  initial: number;
+  onChange: (value: number) => void;
+}) {
+  const [value, setValue] = useState(initial);
+  return (
+    <Slider
+      value={value}
+      onChange={(next) => {
+        setValue(next);
+        onChange(next);
+      }}
+    />
+  );
+}
+
 const slider = (name: string) =>
   screen.getByRole("slider", { name }) as HTMLInputElement;
 
@@ -36,7 +59,7 @@ function placeBar(input: HTMLInputElement) {
 describe("effect sliders (the popup's slim bars, as native range inputs)", () => {
   it("speed: 0.5–2 in steps of 0.05, starting at 1.00, read as times", () => {
     const onChange = vi.fn();
-    render(<SpeedSlider onChange={onChange} />);
+    render(<Held of={SpeedSlider} initial={1} onChange={onChange} />);
 
     const speed = slider("Speed");
     expect(speed.type).toBe("range");
@@ -59,7 +82,7 @@ describe("effect sliders (the popup's slim bars, as native range inputs)", () =>
 
   it("reverb: 0–100% in steps of 5, starting at 0%", () => {
     const onChange = vi.fn();
-    render(<ReverbSlider onChange={onChange} />);
+    render(<Held of={ReverbSlider} initial={0} onChange={onChange} />);
 
     const reverb = slider("Reverb");
     expect([reverb.min, reverb.max, reverb.step, reverb.value]).toEqual([
@@ -80,7 +103,7 @@ describe("effect sliders (the popup's slim bars, as native range inputs)", () =>
 
   it("volume: like the extension, 0–200% starting at 100%, in steps of 5", () => {
     const onChange = vi.fn();
-    render(<VolumeSlider onChange={onChange} />);
+    render(<Held of={VolumeSlider} initial={100} onChange={onChange} />);
 
     const volume = slider("Volume");
     expect([volume.min, volume.max, volume.step, volume.value]).toEqual([
@@ -98,12 +121,36 @@ describe("effect sliders (the popup's slim bars, as native range inputs)", () =>
     expect(screen.getByText("120%")).toBeTruthy();
   });
 
+  it("hides the printed value from screen readers: the bar already says it", () => {
+    render(<Held of={SpeedSlider} initial={1} onChange={vi.fn()} />);
+
+    expect(screen.getByText("1.00").getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("volume is the 10 px slim bar, speed and reverb the 14 px one", () => {
+    render(
+      <>
+        <Held of={SpeedSlider} initial={1} onChange={vi.fn()} />
+        <Held of={ReverbSlider} initial={0} onChange={vi.fn()} />
+        <Held of={VolumeSlider} initial={100} onChange={vi.fn()} />
+      </>,
+    );
+
+    const slim = (name: string) =>
+      slider(name).parentElement!.classList.contains("slim");
+    expect([slim("Speed"), slim("Reverb"), slim("Volume")]).toEqual([
+      false,
+      false,
+      true,
+    ]);
+  });
+
   it("marks the default on speed (1.00) and volume (100%), not on reverb", () => {
     render(
       <>
-        <SpeedSlider onChange={vi.fn()} />
-        <ReverbSlider onChange={vi.fn()} />
-        <VolumeSlider onChange={vi.fn()} />
+        <Held of={SpeedSlider} initial={1} onChange={vi.fn()} />
+        <Held of={ReverbSlider} initial={0} onChange={vi.fn()} />
+        <Held of={VolumeSlider} initial={100} onChange={vi.fn()} />
       </>,
     );
 
@@ -120,7 +167,7 @@ describe("touch: a tap or sideways drag anywhere on the bar sets the value", () 
   // and the thumb is a 3 px mark.
   it("sets the value where a tap lifts, rounded to the step", () => {
     const onChange = vi.fn();
-    render(<SpeedSlider onChange={onChange} />);
+    render(<Held of={SpeedSlider} initial={1} onChange={onChange} />);
     const speed = slider("Speed");
     placeBar(speed);
 
@@ -134,7 +181,7 @@ describe("touch: a tap or sideways drag anywhere on the bar sets the value", () 
 
   it("follows a sideways drag and stops at the ends", () => {
     const onChange = vi.fn();
-    render(<SpeedSlider onChange={onChange} />);
+    render(<Held of={SpeedSlider} initial={1} onChange={onChange} />);
     const speed = slider("Speed");
     placeBar(speed);
 
@@ -153,7 +200,7 @@ describe("touch: a tap or sideways drag anywhere on the bar sets the value", () 
 
   it("changes nothing when the page takes the touch to scroll", () => {
     const onChange = vi.fn();
-    render(<VolumeSlider onChange={onChange} />);
+    render(<Held of={VolumeSlider} initial={100} onChange={onChange} />);
     const volume = slider("Volume");
     placeBar(volume);
 
@@ -168,7 +215,7 @@ describe("touch: a tap or sideways drag anywhere on the bar sets the value", () 
 
   it("leaves the mouse to the browser", () => {
     const onChange = vi.fn();
-    render(<ReverbSlider onChange={onChange} />);
+    render(<Held of={ReverbSlider} initial={0} onChange={onChange} />);
     const reverb = slider("Reverb");
     placeBar(reverb);
 

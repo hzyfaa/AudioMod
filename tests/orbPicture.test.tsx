@@ -18,6 +18,14 @@ vi.mock("../extension/orb.js", () => ({
 }));
 
 const { OrbPicture } = await import("../src/components/audio/OrbPicture");
+// Every file here is readable; tests/useAudio.test.tsx covers the check.
+vi.mock("../src/utils/probeAudio", () => ({
+	probeAudio: (_url: string, done: (readable: boolean) => void) => {
+		done(true);
+		return () => {};
+	},
+}));
+
 const { AudioPlayer } = await import("../src/components/audio/AudioPlayer");
 
 beforeEach(() => {

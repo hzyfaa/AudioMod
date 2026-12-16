@@ -52,7 +52,7 @@ describe("website stylesheet", () => {
   it("loads nothing from the internet", () => {
     const imports = [...css.matchAll(/@import\s+"([^"]+)"/g)].map((m) => m[1]);
 
-    expect(imports).toEqual(["tailwindcss", "tw-animate-css"]);
+    expect(imports).toEqual(["tailwindcss"]);
     expect(css).not.toMatch(/url\(\s*["']?(?:https?:)?\/\//);
     expect(html).not.toMatch(/(?:href|src)="(?:https?:)?\/\//);
   });
@@ -67,6 +67,12 @@ describe("website stylesheet", () => {
       );
       expect(declared?.[1].toLowerCase(), `--${name}`).toBe(hex);
     }
+  });
+
+  it("has no leftover shadcn theme: only the night palette", () => {
+    expect(css).not.toMatch(
+      /--(?:color-)?(?:background|foreground|primary|secondary|accent|muted|border|input|ring)\b|--radius|border-border/,
+    );
   });
 
   it("has no warning colour (DESIGN.md: The No Warning Colour Rule)", () => {

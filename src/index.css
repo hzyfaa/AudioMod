@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "tw-animate-css";
 
 /*
  * AudioMod website styles. The colours and type are the popup's design tokens
@@ -41,32 +40,11 @@
   --track: rgb(255 255 255 / 0.16);
   --hairline: rgb(255 255 255 / 0.14);
 
-  /* The names the shadcn components use, mapped onto the night palette. */
-  --radius: 0.625rem;
-  --background: var(--night);
-  --foreground: var(--text-moon);
-  --primary: var(--fill-deep);
-  --primary-foreground: var(--mark-white);
-  --secondary: rgb(255 255 255 / 0.08);
-  --secondary-foreground: var(--text-moon);
-  --accent: rgb(255 255 255 / 0.08);
-  --accent-foreground: var(--text-moon);
-  --muted: var(--track);
-  --muted-foreground: var(--caption-dusk);
-  --border: var(--hairline);
-  --input: var(--hairline);
-  --ring: var(--teal-glow);
-
   color-scheme: dark;
 }
 
 @theme inline {
   --font-sans: "Inter", system-ui, sans-serif;
-
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
 
   --color-night: var(--night);
   --color-text-moon: var(--text-moon);
@@ -76,27 +54,9 @@
   --color-eq-line: var(--eq-line);
   --color-pill-ink: var(--pill-ink);
   --color-hairline: var(--hairline);
-
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
 }
 
 @layer base {
-  * {
-    @apply border-border;
-  }
-
   html {
     background: var(--night);
     -webkit-text-size-adjust: 100%;
@@ -228,6 +188,13 @@
     background: var(--indigo-glow);
   }
 
+  .play-button:disabled {
+    background: var(--fill-deep);
+    opacity: 0.4;
+    cursor: default;
+    transform: none;
+  }
+
   .play-button svg {
     width: 20px;
     height: 20px;
@@ -314,6 +281,49 @@
   .slider-head output {
     color: var(--value-lavender);
     font-variant-numeric: tabular-nums;
+  }
+
+  /* ---- Per-control reset (DESIGN.md "Per-control reset") ----
+     The popup's arrow: 10 px, in a 16 px button after the label, its base on
+     the label's baseline (the button has no text, so its baseline is its
+     bottom edge). */
+  .label-start {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+  }
+
+  .control-reset {
+    display: inline-flex;
+    align-items: flex-end;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    margin-top: -4px;
+    border-radius: 8px;
+    color: var(--caption-dusk);
+    cursor: pointer;
+  }
+
+  .control-reset:hover {
+    color: var(--value-lavender);
+  }
+
+  .control-reset svg {
+    width: 10px;
+    height: auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* The EQ's arrow, after the floated legend. Floats don't align by
+     baseline, so it is placed by hand. */
+  .eq .control-reset {
+    float: left;
+    margin: 0 0 0 4px;
   }
 
   /* ---- Slim bar (DESIGN.md "Sliders") ----
@@ -619,6 +629,48 @@
     .bar input[type="range"] {
       height: 44px;
       margin: -10px 0;
+    }
+
+    /* The reset arrows are 44 px targets too, so their rows are 44 px tall
+       and end where the slider's (or the EQ's) own target begins. The arrow
+       and the label stay at the bottom, near what they belong to. */
+    .slider + .slider {
+      margin-top: 10px;
+    }
+
+    .slider-head {
+      min-height: 44px;
+      margin-bottom: 10px;
+      align-items: flex-end;
+    }
+
+    .label-start {
+      align-items: flex-end;
+      gap: 0;
+    }
+
+    .label-start label {
+      padding-bottom: 2px;
+    }
+
+    .control-reset,
+    .eq .control-reset {
+      width: 44px;
+      height: 44px;
+      margin: 0;
+      justify-content: flex-start;
+      padding: 0 0 7px 6px;
+    }
+
+    /* 10 px under the row: a point at +12 dB has a handle that reaches
+       10 px above the curve's area. */
+    .eq legend {
+      margin: 0 0 10px;
+      padding-top: 23px;
+    }
+
+    .eq-note {
+      margin-top: 25px;
     }
   }
 }

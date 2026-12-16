@@ -1,5 +1,6 @@
-import { useId, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { EQ_FREQUENCIES } from "@/audio/audioGraph";
+import { ResetButton } from "@/components/controls/ResetButton";
 import {
   EQ_CURVE_HEIGHT,
   EQ_CURVE_WIDTH,
@@ -9,7 +10,6 @@ import {
 } from "../../../../extension/eqCurve.js";
 
 const MAX_GAIN = 12;
-const FLAT = EQ_FREQUENCIES.map(() => 0);
 
 // "60 Hz", "2.4 kHz": the band names screen readers hear, as in the popup.
 const bandName = (f: number) => (f >= 1000 ? `${f / 1000} kHz` : `${f} Hz`);
@@ -28,6 +28,8 @@ const gainAtY = (y: number) => {
 };
 
 interface EqualizerProps {
+  /** One gain in dB per band, held by the player. */
+  gains: number[];
   onChange: (index: number, value: number) => void;
 }
 
@@ -45,10 +47,13 @@ interface EqualizerProps {
  * the page; the 44 px handle on each point takes a drag in any direction
  * (touch-action: none) for mouse, pen and touch.
  */
-export function Equalizer({ onChange }: EqualizerProps) {
-  const [gains, setGains] = useState<number[]>(FLAT);
+export function Equalizer({ gains, onChange }: EqualizerProps) {
   const [active, setActive] = useState<number | null>(null);
+  // Pointer moves can come faster than renders; this is what was last sent.
   const gainsRef = useRef(gains);
+  useEffect(() => {
+    gainsRef.current = gains;
+  }, [gains]);
   const areaRef = useRef<HTMLDivElement>(null);
   const inputsRef = useRef<(HTMLInputElement | null)[]>([]);
   const pointer = useRef<{ id: number; index: number; drag: boolean }>(null);
@@ -58,8 +63,15 @@ export function Equalizer({ onChange }: EqualizerProps) {
     if (gainsRef.current[index] === value) return;
     const next = gainsRef.current.map((gain, i) => (i === index ? value : gain));
     gainsRef.current = next;
-    setGains(next);
     onChange(index, value);
+  };
+
+  // One arrow for all six. It hides once pressed, so the focus moves to the
+  // first band that had moved.
+  const reset = () => {
+    const moved = gains.flatMap((gain, index) => (gain !== 0 ? [index] : []));
+    inputsRef.current[moved[0]]?.focus({ preventScroll: true });
+    moved.forEach((index) => setBand(index, 0));
   };
 
   const setFromPointer = (index: number, clientY: number) => {
@@ -106,6 +118,11 @@ export function Equalizer({ onChange }: EqualizerProps) {
   return (
     <fieldset className="pool eq">
       <legend>Equalizer</legend>
+      <ResetButton
+        label="Reset equalizer to flat"
+        visible={gains.some((gain) => gain !== 0)}
+        onReset={reset}
+      />
       <span className="eq-note" aria-hidden="true">
         Hz · ±12 dB
       </span>

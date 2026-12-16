@@ -6,6 +6,10 @@ import {
   type AudioGraph,
 } from "@/audio/audioGraph";
 import { getAudioFileError } from "@/utils/audioFile";
+import { probeAudio } from "@/utils/probeAudio";
+
+// A file the browser can't decode: trying again won't help.
+const UNREADABLE_MESSAGE = "Can't read this file. Choose another";
 
 type PlaybackRequest = { request: number; pending: boolean };
 
@@ -21,6 +25,9 @@ export function useAudio() {
   const contextRef = useRef<AudioContext | null>(null);
   const graphRef = useRef<AudioGraph | null>(null);
   const playbackRef = useRef<PlaybackRequest>({ request: 0, pending: false });
+  // A chosen file that is still being checked, before it replaces the song.
+  const probeRef = useRef<{ url: string; cancel: () => void } | null>(null);
+  const unreadableRef = useRef(false);
   const settingsRef = useRef({
     speed: 1,
     reverb: 0,
@@ -33,30 +40,53 @@ export function useAudio() {
   const [duration, setDuration] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [unreadable, setUnreadable] = useState(false);
 
   const uploadAudio = useCallback((file: File) => {
+    // The newest choice wins, even over one that is still being checked.
+    if (probeRef.current) {
+      probeRef.current.cancel();
+      URL.revokeObjectURL(probeRef.current.url);
+      probeRef.current = null;
+    }
+
     const validationError = getAudioFileError(file);
     if (validationError) {
       setError(validationError);
       return;
     }
 
+    // The loaded song is left alone until the browser says it can read the
+    // new file.
     const url = URL.createObjectURL(file);
-    cancelPlayRequest(playbackRef.current);
-    audioRef.current?.pause();
-    if (objectURLRef.current) URL.revokeObjectURL(objectURLRef.current);
-    objectURLRef.current = url;
-    setAudioFile(url);
-    setFileName(file.name.replace(/\.[^/.]+$/, ""));
-    setProgress(0);
-    setDuration(0);
-    setIsPlaying(false);
-    setError(null);
+    const probe = { url, cancel: () => {} };
+    probeRef.current = probe;
+    probe.cancel = probeAudio(url, (readable) => {
+      if (probeRef.current !== probe) return;
+      probeRef.current = null;
+      if (!readable) {
+        URL.revokeObjectURL(url);
+        setError(UNREADABLE_MESSAGE);
+        return;
+      }
+      cancelPlayRequest(playbackRef.current);
+      audioRef.current?.pause();
+      if (objectURLRef.current) URL.revokeObjectURL(objectURLRef.current);
+      objectURLRef.current = url;
+      unreadableRef.current = false;
+      setUnreadable(false);
+      setAudioFile(url);
+      setFileName(file.name.replace(/\.[^/.]+$/, ""));
+      setProgress(0);
+      setDuration(0);
+      setIsPlaying(false);
+      setError(null);
+    });
   }, []);
 
   const togglePlayback = useCallback(async () => {
     const audio = audioRef.current;
-    if (!audio || !objectURLRef.current) return;
+    if (!audio || !objectURLRef.current || unreadableRef.current) return;
 
     if (!audio.paused || playbackRef.current.pending) {
       cancelPlayRequest(playbackRef.current);
@@ -85,10 +115,16 @@ export function useAudio() {
       audio.preservesPitch = false;
       audio.playbackRate = settingsRef.current.speed;
       await audio.play();
-    } catch {
+    } catch (reason) {
       if (request === playbackRef.current.request) {
         setIsPlaying(false);
-        setError("Couldn't play this file. Try again");
+        if (reason instanceof DOMException && reason.name === "NotSupportedError") {
+          unreadableRef.current = true;
+          setUnreadable(true);
+          setError(UNREADABLE_MESSAGE);
+        } else {
+          setError("Couldn't play this file. Try again");
+        }
       }
     } finally {
       if (request === playbackRef.current.request)
@@ -156,10 +192,12 @@ export function useAudio() {
     const onPause = () => setIsPlaying(false);
     const onError = () => {
       cancelPlayRequest(playback);
+      unreadableRef.current = true;
+      setUnreadable(true);
       setIsPlaying(false);
       setDuration(0);
       setProgress(0);
-      setError("Can't read this file. Choose another");
+      setError(UNREADABLE_MESSAGE);
     };
     audio.addEventListener("timeupdate", onTimeUpdate);
     audio.addEventListener("loadedmetadata", onMetadata);
@@ -181,6 +219,11 @@ export function useAudio() {
       audio.pause();
       audio.removeAttribute("src");
       audio.load();
+      if (probeRef.current) {
+        probeRef.current.cancel();
+        URL.revokeObjectURL(probeRef.current.url);
+        probeRef.current = null;
+      }
       if (objectURLRef.current) URL.revokeObjectURL(objectURLRef.current);
       objectURLRef.current = null;
       graphRef.current?.disconnect();
@@ -200,6 +243,7 @@ export function useAudio() {
     duration,
     isPlaying,
     error,
+    unreadable,
     uploadAudio,
     togglePlayback,
     seek,

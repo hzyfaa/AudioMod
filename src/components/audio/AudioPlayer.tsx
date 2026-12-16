@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useAudio } from "@/hooks/useAudio";
+import { DEFAULT_VOLUME, EQ_FREQUENCIES } from "@/audio/audioGraph";
 import { OrbPicture } from "@/components/audio/OrbPicture";
 import { UploadButton } from "@/components/audio/UploadButton";
 import { SpeedSlider } from "@/components/controls/SpeedSlider";
@@ -19,6 +20,7 @@ export function AudioPlayer() {
     duration,
     isPlaying,
     error,
+    unreadable,
     uploadAudio,
     togglePlayback,
     updateSpeed,
@@ -28,10 +30,23 @@ export function AudioPlayer() {
     updateEQ,
   } = useAudio();
 
-  // The orb shows the speed and reverb too, so the player keeps them as well
-  // as passing them to the audio.
+  // The player holds every setting: the controls and their reset arrows show
+  // them, the orb follows speed and reverb, and each change goes to the audio.
   const [speed, setSpeed] = useState(1);
   const [reverb, setReverb] = useState(0);
+  const [volume, setVolume] = useState(DEFAULT_VOLUME);
+  const [gains, setGains] = useState(() => EQ_FREQUENCIES.map(() => 0));
+  const changeVolume = (value: number) => {
+    setVolume(value);
+    updateVolume(value);
+  };
+  const changeGain = (index: number, value: number) => {
+    setGains((current) =>
+      current.map((gain, i) => (i === index ? value : gain)),
+    );
+    updateEQ(index, value);
+  };
+  const titleId = useId();
   const changeSpeed = (value: number) => {
     setSpeed(value);
     updateSpeed(value);
@@ -51,6 +66,31 @@ export function AudioPlayer() {
       playRef.current?.focus();
     }
   }, [hasFile]);
+
+  // The song in the tab's title, so its tab is easy to find among others.
+  useEffect(() => {
+    if (!fileName) return;
+    document.title = `${fileName} · AudioMod`;
+    return () => {
+      document.title = "AudioMod";
+    };
+  }, [fileName]);
+
+  // A file dropped on the page would open in place of the player, losing the
+  // song and its settings. Stopped only: there is no drop-to-load.
+  useEffect(() => {
+    const refuseFiles = (event: DragEvent) => {
+      if (!event.dataTransfer?.types.includes("Files")) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "none";
+    };
+    window.addEventListener("dragover", refuseFiles);
+    window.addEventListener("drop", refuseFiles);
+    return () => {
+      window.removeEventListener("dragover", refuseFiles);
+      window.removeEventListener("drop", refuseFiles);
+    };
+  }, []);
 
   // The quiet pill (DESIGN.md "Message pill"). Messages fit one line at
   // 320 px; if one ever wraps (a larger font, zoom), the lines balance and
@@ -89,9 +129,12 @@ export function AudioPlayer() {
             <div className="flex w-full flex-col items-center gap-1">
               {/* Song title: long names wrap, even mid-word, instead of
                   widening the page. */}
-              <p className="w-full text-center text-lg font-medium text-balance text-text-moon [overflow-wrap:anywhere]">
+              <h2
+                id={titleId}
+                className="w-full text-center text-lg font-medium text-balance text-text-moon [overflow-wrap:anywhere]"
+              >
                 {fileName}
-              </p>
+              </h2>
               <UploadButton variant="change" onUpload={uploadAudio} />
             </div>
             {errorPill}
@@ -104,7 +147,9 @@ export function AudioPlayer() {
                   ref={playRef}
                   type="button"
                   className="play-button"
+                  disabled={unreadable}
                   aria-label={isPlaying ? "Pause" : "Play"}
+                  aria-describedby={titleId}
                   onClick={togglePlayback}
                 >
                   {isPlaying ? (
@@ -130,13 +175,13 @@ export function AudioPlayer() {
           className="flex min-w-0 flex-col gap-2"
         >
           <div role="group" aria-label="Slowed and reverb" className="pool">
-            <SpeedSlider onChange={changeSpeed} />
-            <ReverbSlider onChange={changeReverb} />
+            <SpeedSlider value={speed} onChange={changeSpeed} />
+            <ReverbSlider value={reverb} onChange={changeReverb} />
           </div>
           <div role="group" aria-label="Volume" className="pool">
-            <VolumeSlider onChange={updateVolume} />
+            <VolumeSlider value={volume} onChange={changeVolume} />
           </div>
-          <Equalizer onChange={updateEQ} />
+          <Equalizer gains={gains} onChange={changeGain} />
         </section>
       )}
     </div>

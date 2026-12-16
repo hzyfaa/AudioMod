@@ -4,6 +4,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAudio } from "../src/hooks/useAudio";
 import { MockAudioContext } from "./audioMock";
 
+// The probe needs a real decoder (tests/probeAudio.test.ts covers it). Here a
+// file is readable at once, unless a test takes the answer into its own hands.
+const probe = vi.hoisted(() => ({
+  answer: null as null | ((readable: boolean) => void),
+  manual: false,
+  cancel: vi.fn(),
+}));
+vi.mock("../src/utils/probeAudio", () => ({
+  probeAudio: (_url: string, done: (readable: boolean) => void) => {
+    if (probe.manual) probe.answer = done;
+    else done(true);
+    return probe.cancel;
+  },
+}));
+
 let controls: ReturnType<typeof useAudio>;
 function Player() {
   controls = useAudio();
@@ -18,6 +33,9 @@ const upload = (name?: string) => act(() => controls.uploadAudio(file(name)));
 
 beforeEach(() => {
   MockAudioContext.instances = [];
+  probe.answer = null;
+  probe.manual = false;
+  probe.cancel.mockClear();
   vi.stubGlobal("AudioContext", MockAudioContext);
   let count = 0;
   Object.defineProperty(URL, "createObjectURL", {
@@ -249,6 +267,78 @@ describe("audio lifecycle", () => {
     expect(controls.audioFile).toBe("blob:test-1");
     expect(URL.revokeObjectURL).not.toHaveBeenCalled();
     expect(controls.error).toMatch(/audio file/);
+  });
+
+  it("keeps a playing song going while the next file is checked, and when it can't be read", async () => {
+    render(<Player />);
+    upload();
+    await act(() => controls.togglePlayback());
+    probe.manual = true;
+    upload("broken.mp3");
+    expect(controls.audioFile).toBe("blob:test-1");
+    expect(controls.isPlaying).toBe(true);
+    act(() => probe.answer!(false));
+    expect(controls.audioFile).toBe("blob:test-1");
+    expect(controls.fileName).toBe("song");
+    expect(controls.isPlaying).toBe(true);
+    expect(controls.unreadable).toBe(false);
+    expect(controls.error).toBe("Can't read this file. Choose another");
+    expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith("blob:test-2");
+  });
+
+  it("does not load a first file that can't be read", () => {
+    render(<Player />);
+    probe.manual = true;
+    upload("broken.mp3");
+    act(() => probe.answer!(false));
+    expect(controls.audioFile).toBeNull();
+    expect(controls.error).toBe("Can't read this file. Choose another");
+  });
+
+  it("drops a check that a newer choice has overtaken", () => {
+    render(<Player />);
+    probe.manual = true;
+    upload("slow.mp3");
+    const stale = probe.answer!;
+    upload("new.mp3");
+    expect(probe.cancel).toHaveBeenCalled();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:test-1");
+    act(() => stale(true));
+    expect(controls.audioFile).toBeNull();
+    act(() => probe.answer!(true));
+    expect(controls.fileName).toBe("new");
+  });
+
+  it("releases a file that is still being checked on unmount", () => {
+    const { unmount } = render(<Player />);
+    probe.manual = true;
+    upload();
+    unmount();
+    expect(probe.cancel).toHaveBeenCalled();
+    expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith("blob:test-1");
+  });
+
+  it("does not try to play a file that became unreadable, and keeps the read message", async () => {
+    render(<Player />);
+    upload();
+    act(() => fireEvent.error(controls.audioRef.current!));
+    expect(controls.unreadable).toBe(true);
+    await act(() => controls.togglePlayback());
+    expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+    expect(controls.error).toBe("Can't read this file. Choose another");
+    upload("good.mp3");
+    expect(controls.unreadable).toBe(false);
+  });
+
+  it("calls an unsupported source unreadable, not worth a retry", async () => {
+    render(<Player />);
+    upload();
+    vi.mocked(HTMLMediaElement.prototype.play).mockRejectedValueOnce(
+      new DOMException("no decoder", "NotSupportedError"),
+    );
+    await act(() => controls.togglePlayback());
+    expect(controls.error).toBe("Can't read this file. Choose another");
+    expect(controls.unreadable).toBe(true);
   });
 
   it("guards unknown duration and clamps seeks to the track", () => {
