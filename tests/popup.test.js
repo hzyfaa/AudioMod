@@ -641,3 +641,58 @@ describe("popup equalizer curve", () => {
 		});
 	});
 });
+
+describe("popup Reset all glide", () => {
+	const value = (selector) => document.querySelector(selector).value;
+	const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+	// Moves three controls away from their defaults, as a listener would.
+	function changeSettings() {
+		fireEvent.input(document.querySelector("#reverb"), { target: { value: "60" } });
+		fireEvent.input(document.querySelector("#volume"), { target: { value: "150" } });
+		fireEvent.input(document.querySelector("#eq-0"), { target: { value: "6" } });
+		request.mockResolvedValueOnce({
+			...state,
+			reverb: 0,
+			volume: 100,
+			speed: 1,
+			eq: [0, 0, 0, 0, 0, 0],
+		});
+	}
+
+	it("glides every value back to its default in about 0.25 s", async () => {
+		changeSettings();
+		fireEvent.click(document.querySelector("#reset"));
+
+		// Part way: between the old value and the default, still busy.
+		await wait(90);
+		const reverb = Number(value("#reverb-value").replace("%", ""));
+		expect(reverb).toBeGreaterThan(0);
+		expect(reverb).toBeLessThan(60);
+		expect(document.querySelector("#reset").getAttribute("aria-disabled")).toBe("true");
+
+		// Landed: no longer busy, every value exactly at its default.
+		await waitFor(() => {
+			expect(document.querySelector("#reset").getAttribute("aria-disabled")).toBe("false");
+		});
+		expect(value("#reverb-value")).toBe("0%");
+		expect(value("#volume-value")).toBe("100%");
+		expect(value("#speed-value")).toBe("1.00");
+		expect(value("#eq-0")).toBe("0");
+		expect(document.querySelector("#eq-line").getAttribute("d")).toBe(
+			eqCurve([0, 0, 0, 0, 0, 0]).line,
+		);
+	});
+
+	it("jumps straight to the defaults when the system asks for reduced motion", async () => {
+		vi.stubGlobal("matchMedia", (query) => ({
+			matches: query.includes("reduce"),
+		}));
+		changeSettings();
+		fireEvent.click(document.querySelector("#reset"));
+
+		await wait(30);
+		expect(value("#reverb-value")).toBe("0%");
+		expect(value("#volume-value")).toBe("100%");
+	});
+});

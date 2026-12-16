@@ -40,6 +40,7 @@ typography:
 rounded:
   bar: "7px"
   bar-slim: "5px"
+  mark: "2px"
   focus: "8px"
   pill: "999px"
   orb: "50%"
@@ -188,7 +189,7 @@ Flat. There are no shadows and no borders around groups. Depth comes only from l
 
 ### Sliders
 *Speed, reverb and volume as a slim filled bar: the fill is the value.*
-- A real `<input type="range">` styled as the bar: 14 px tall (10 px for volume), track white at 9%, fill Slider Fill gradient up to the value, a 3 px × bar-height white end mark as the thumb.
+- A real `<input type="range">` styled as the bar: 14 px tall (10 px for volume), track white at 9%, fill Slider Fill gradient up to the value, a 3 px × bar-height white end mark as the thumb, with 2 px corners.
 - Default marks: a 1 px tick (white at 40%, extending 3 px above and below) at 1.00 on speed and at 100% on volume.
 - Label above (speed, reverb) or to the left (volume); value at the right in Value type.
 - Ranges, as today: speed 0.5–2 in steps of 0.05; reverb 0–100%; volume 0–200%.
@@ -199,7 +200,7 @@ Flat. There are no shadows and no borders around groups. Depth comes only from l
 *One curve through six points, filled underneath.*
 - 296 × 140 px area; faint vertical band lines (white at 6%), a dashed 0 dB line (white at 18%, dashes 3 and 4 px); the curve in EQ Line, 2.5 px; EQ Fill below it; six white points, 5 px radius.
 - ±12 dB range; bands 60 Hz, 150 Hz, 400 Hz, 1 kHz, 2.4 kHz, 15 kHz.
-- No value bubble while dragging; the point being dragged or focused gets a soft halo. Each point is a real slider underneath for the keyboard and screen readers, with `aria-valuetext` such as "2.4 kHz, +2 dB".
+- No value bubble while dragging; the point being dragged or focused gets a soft halo (EQ Line at 40%, fading out). Each point is a real slider underneath for the keyboard and screen readers, with `aria-valuetext` such as "2.4 kHz, +2 dB".
 
 ### Light pool
 *The group surface: an edgeless pool of indigo light under each control group.*

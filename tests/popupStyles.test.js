@@ -82,6 +82,26 @@ describe("popup stylesheet", () => {
 		}
 	});
 
+	it("writes colours only through the tokens declared in :root", () => {
+		// Everything after the :root block: no hex, rgb() or hsl() literals.
+		const rules = css.slice(css.indexOf("}", css.indexOf(":root")) + 1);
+		const literals = rules
+			.replace(/\/\*[\s\S]*?\*\//g, "")
+			.match(/#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?)\(/gi);
+
+		expect(literals).toBeNull();
+		// The EQ fill's gradient takes its colour from the stylesheet too.
+		expect(read("extension/popup.html")).not.toMatch(/stop-color=/);
+	});
+
+	it("gives each control group an edgeless pool of light", () => {
+		const group = css.match(/(?:^|\n)\.group\s*{([^}]*)}/)?.[1] ?? "";
+
+		expect(group).toMatch(/radial-gradient\(\s*ellipse 62% 64%/);
+		expect(group).toMatch(/var\(--pool-indigo\) 22%/);
+		expect(group).not.toMatch(/border(?!-radius:\s*0)|box-shadow|backdrop-filter/);
+	});
+
 	it("sizes the popup to a fixed 360 × 600 px", () => {
 		const body = css.match(/(?:^|\n)body\s*{([^}]*)}/)?.[1] ?? "";
 

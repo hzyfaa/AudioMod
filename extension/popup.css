@@ -39,6 +39,8 @@
 	--default-mark: rgb(255 255 255 / 0.4);
 	--pill-background: rgb(14 12 32 / 0.82);
 	--pill-border: rgb(255 255 255 / 0.14);
+	--eq-band-line: rgb(255 255 255 / 0.06);
+	--eq-zero-line: rgb(255 255 255 / 0.18);
 
 	/* Type (DESIGN.md "typography"). */
 	--font: "Inter", system-ui, sans-serif;
@@ -50,6 +52,7 @@
 	--radius-bar-slim: 5px;
 	--radius-focus: 8px;
 	--radius-pill: 999px;
+	--radius-mark: 2px;
 
 	/* Spacing (DESIGN.md "spacing"). */
 	--space-popup: 20px;
@@ -90,13 +93,13 @@ body {
 	background:
 		radial-gradient(
 			120% 60% at 50% -12%,
-			rgb(88 70 230 / 0.55) 0%,
-			rgb(88 70 230 / 0) 60%
+			color-mix(in srgb, var(--indigo-glow) 55%, transparent) 0%,
+			transparent 60%
 		),
 		radial-gradient(
 			70% 40% at 100% 105%,
-			rgb(63 214 194 / 0.18) 0%,
-			rgb(63 214 194 / 0) 70%
+			color-mix(in srgb, var(--teal-glow) 18%, transparent) 0%,
+			transparent 70%
 		),
 		var(--night);
 	color: var(--label-mist);
@@ -215,9 +218,18 @@ input {
 	margin-top: var(--space-group);
 }
 
+/* Each group sits on an edgeless pool of indigo light (DESIGN.md "Light
+   pool"): an ellipse that fades to nothing inside the group's own box, so
+   there is never an edge, border or card (The No Box Rule). */
 .group {
 	margin: 0;
 	padding: var(--space-pool);
+	background: radial-gradient(
+		ellipse 62% 64% at 50% 50%,
+		color-mix(in srgb, var(--pool-indigo) 22%, transparent) 0%,
+		color-mix(in srgb, var(--pool-indigo) 8%, transparent) 45%,
+		transparent 78%
+	);
 }
 
 /* Speed and reverb: name and value on one line, the bar below. */
@@ -368,7 +380,7 @@ input {
 	-webkit-appearance: none;
 	width: var(--thumb);
 	height: var(--bar-height);
-	border-radius: 2px;
+	border-radius: var(--radius-mark);
 	background: var(--mark-white);
 }
 
@@ -426,12 +438,17 @@ input {
 }
 
 .eq-band-lines line {
-	stroke: rgb(255 255 255 / 0.06);
+	stroke: var(--eq-band-line);
 }
 
 .eq-zero {
-	stroke: rgb(255 255 255 / 0.18);
+	stroke: var(--eq-zero-line);
 	stroke-dasharray: 3 4;
+}
+
+/* The fill's gradient colour (the opacities stay in popup.html). */
+#eq-fill-gradient stop {
+	stop-color: var(--eq-fill);
 }
 
 #eq-line {
@@ -487,8 +504,8 @@ input {
 .eq-slider:focus-visible::-webkit-slider-thumb {
 	background: radial-gradient(
 		circle,
-		rgb(185 178 255 / 0.4) 0%,
-		rgb(185 178 255 / 0) 70%
+		color-mix(in srgb, var(--eq-line) 40%, transparent) 0%,
+		transparent 70%
 	);
 }
 

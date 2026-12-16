@@ -122,24 +122,26 @@ function formatGain(value) {
 // Shows a slider's value: the number beside it, the same with its unit for
 // screen readers (aria-valuetext), and the bar's fill (--p, 0 to 1, read by
 // popup.css).
-function showValue(slider, output, text, spokenText) {
+// value: what to show, normally the slider's own value; during the Reset
+// glide a value between two steps, so the fill moves smoothly.
+function showValue(slider, output, text, spokenText, value = Number(slider.value)) {
 	const min = Number(slider.min);
-	const share = (Number(slider.value) - min) / (Number(slider.max) - min);
+	const share = (value - min) / (Number(slider.max) - min);
 
 	output.value = text;
 	slider.setAttribute("aria-valuetext", spokenText);
 	slider.style.setProperty("--p", String(Number(share.toFixed(4))));
 }
 
-function showPercent(slider, output) {
-	const text = `${slider.value}%`;
-	showValue(slider, output, text, text);
+function showPercent(slider, output, value = Number(slider.value)) {
+	const text = `${Math.round(value)}%`;
+	showValue(slider, output, text, text, value);
 }
 
 // Speed shows a bare number ("0.85", no "×"); screen readers hear "0.85 times".
-function showSpeed() {
-	const text = Number(speedSlider.value).toFixed(2);
-	showValue(speedSlider, speedValue, text, `${text} times`);
+function showSpeed(value = Number(speedSlider.value)) {
+	const text = value.toFixed(2);
+	showValue(speedSlider, speedValue, text, `${text} times`, value);
 }
 
 // Each EQ point is a real range input over its column of the curve, so the
@@ -182,9 +184,12 @@ function showBand(index) {
 	slider.setAttribute("aria-valuetext", `${name}, ${formatGain(Number(slider.value))}`);
 }
 
-// Redraws the curve, its fill and the six points from the sliders' values.
-function drawEqCurve() {
-	const curve = eqCurve(bandControls.map(({ slider }) => Number(slider.value)));
+// Redraws the curve, its fill and the six points from the sliders' values
+// (or, during the Reset glide, from gains between two steps).
+function drawEqCurve(
+	gains = bandControls.map(({ slider }) => Number(slider.value)),
+) {
+	const curve = eqCurve(gains);
 
 	eqLine.setAttribute("d", curve.line);
 	eqFill.setAttribute("d", curve.fill);
@@ -319,6 +324,68 @@ async function request(type, extra = {}) {
 	return response;
 }
 
+// Reset all (DESIGN.md "Motion"): the shown values glide from where they are
+// to the tab's new values in 0.25 s, easing out (fast, then settling), and
+// then the real state is shown. Under "reduce motion" they jump at once.
+const RESET_GLIDE_MS = 250;
+
+function reducedMotion() {
+	return globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+}
+
+function glideTo(state) {
+	const target = state.active === true && state.tabId === tabId;
+
+	if (!target || reducedMotion() || !globalThis.requestAnimationFrame) {
+		render(state);
+		return Promise.resolve();
+	}
+
+	const from = {
+		speed: Number(speedSlider.value),
+		reverb: Number(reverbSlider.value),
+		volume: Number(volumeSlider.value),
+		eq: bandControls.map(({ slider }) => Number(slider.value)),
+	};
+	// Timed from the first frame's own timestamp, so the clock always matches.
+	let started = null;
+
+	return new Promise((resolve) => {
+		const step = (now) => {
+			started ??= now;
+			const progress = Math.min(1, (now - started) / RESET_GLIDE_MS);
+			const eased = 1 - (1 - progress) ** 3;
+			const between = (a, b) => a + (b - a) * eased;
+
+			if (progress >= 1) {
+				render(state);
+				resolve();
+				return;
+			}
+
+			// The sliders snap to their steps; the bars, numbers and curve
+			// show the exact value in between.
+			const volume = between(from.volume, state.volume);
+			volumeSlider.value = String(Math.round(volume));
+			showPercent(volumeSlider, volumeValue, volume);
+
+			const reverb = between(from.reverb, state.reverb);
+			reverbSlider.value = String(Math.round(reverb));
+			showPercent(reverbSlider, reverbValue, reverb);
+
+			const speed = between(from.speed, state.speed);
+			speedSlider.value = String(speed);
+			showSpeed(speed);
+
+			drawEqCurve(from.eq.map((gain, index) => between(gain, state.eq[index])));
+
+			requestAnimationFrame(step);
+		};
+
+		requestAnimationFrame(step);
+	});
+}
+
 async function runCommand(type, extra = {}) {
 	busy = true;
 
@@ -333,7 +400,10 @@ async function runCommand(type, extra = {}) {
 
 	try {
 		const state = await request(type, extra);
-		render(state);
+
+		// Reset glides there; busy stays on until it lands.
+		if (type === "reset") await glideTo(state);
+		else render(state);
 
 		// Stop or Reset worked, but a player's speed didn't follow.
 		if (state.warning) {
