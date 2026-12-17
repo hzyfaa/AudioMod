@@ -122,6 +122,15 @@ describe("media session", () => {
     expect(session.metadata?.title).toBe("Slow Rain");
   });
 
+  it("gives the system AudioMod's picture for the song", () => {
+    upload();
+    expect(session.metadata).toMatchObject({
+      artwork: [
+        { src: "/artwork-512.png", sizes: "512x512", type: "image/png" },
+      ],
+    });
+  });
+
   it("follows playing and paused", async () => {
     upload();
     expect(session.playbackState).toBe("paused");

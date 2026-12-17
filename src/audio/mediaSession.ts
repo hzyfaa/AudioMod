@@ -42,7 +42,13 @@ export function createMediaSession(controls: Controls) {
 
   return {
     setSong(title: string) {
-      session.metadata = new MediaMetadata({ title, artist: "AudioMod" });
+      session.metadata = new MediaMetadata({
+        title,
+        artist: "AudioMod",
+        artwork: [
+          { src: "/artwork-512.png", sizes: "512x512", type: "image/png" },
+        ],
+      });
       session.playbackState = "paused";
     },
     update({ playing, position, duration, speed }: Playback) {
