@@ -290,7 +290,7 @@ The orb animates only while the popup is open (one `requestAnimationFrame` loop 
 - **Playback row:** Play is described by the song name (an `h2`), and is disabled at 40% while the loaded file can't be read. A 48 px Fill Deep circle with a solid white 20 px play or pause icon (Indigo Glow on hover, pressed like the main button), 14 px before the slim scrubber, centred on the bar; elapsed and total time under the bar. While the scrubber is dragged, the bar and the elapsed time follow the finger; the song seeks when it is let go. At most 384 px wide. One group, named "Playback".
 - **Touch targets:** 44 px on touch screens: buttons, slider inputs (the drawn bar stays 14 or 10 px), EQ columns and point handles. A vertical swipe on a slider or an EQ column scrolls the page; an EQ point handle drags.
 - **Message pill:** the popup's pill, in the flow (under the button, or under "Change file"), with `role="alert"`; nothing blurs. 18 px radius, balanced lines if it ever wraps.
-- **Messages:** the problem, then what to do, no full stop, one line at 320 px, never the word "upload": "Not an audio file. Choose another", "That file is empty. Choose another", "Choose an audio file of 20 MB or less", "Couldn't play this file. Try again", "Can't read this file. Choose another".
+- **Messages:** the problem, then what to do, no full stop, one line at 320 px, never the word "upload": "Not an audio file. Choose another", "That file is empty. Choose another", "File over 200 MB. Choose another", "Couldn't play this file. Try again", "Can't read this file. Choose another".
 
 ## Do's and Don'ts
 

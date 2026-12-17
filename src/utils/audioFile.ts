@@ -1,4 +1,4 @@
-export const MAX_AUDIO_BYTES = 20 * 1024 * 1024;
+export const MAX_AUDIO_BYTES = 200 * 1024 * 1024;
 export const AUDIO_FILE_ACCEPT =
   "audio/*,.mp3,.wav,.ogg,.oga,.aac,.m4a,.mp4,.flac,.opus,.webm";
 
@@ -17,6 +17,6 @@ export function getAudioFileError(file: File): string | null {
   }
   if (file.size === 0) return "That file is empty. Choose another";
   if (file.size > MAX_AUDIO_BYTES)
-    return "Choose an audio file of 20 MB or less";
+    return "File over 200 MB. Choose another";
   return null;
 }

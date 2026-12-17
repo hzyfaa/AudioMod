@@ -24,7 +24,11 @@ describe("audio file validation", () => {
   // The website's messages follow the popup's style (DESIGN.md "Message
   // pill"): what is wrong and what to do, short, nothing about uploading
   // (the file stays on the device).
-  it("test file size, 20 MB", () => {
+  it("allows files up to 200 MB, enough for an hour-long mix", () => {
+    expect(MAX_AUDIO_BYTES).toBe(200 * 1024 * 1024);
+  });
+
+  it("test file size, 200 MB", () => {
     const file = new File(["audio"], "song.mp3", { type: "audio/mpeg" });
     Object.defineProperty(file, "size", {
       value: MAX_AUDIO_BYTES,
@@ -33,7 +37,7 @@ describe("audio file validation", () => {
     expect(getAudioFileError(file)).toBeNull();
     Object.defineProperty(file, "size", { value: MAX_AUDIO_BYTES + 1 });
     expect(getAudioFileError(file)).toBe(
-      "Choose an audio file of 20 MB or less",
+      "File over 200 MB. Choose another",
     );
   });
 });
