@@ -22,9 +22,7 @@ vi.mock("../src/utils/probeAudio", () => ({
 let controls: ReturnType<typeof useAudio>;
 function Player() {
   controls = useAudio();
-  return (
-    <audio ref={controls.audioRef} src={controls.audioFile ?? undefined} />
-  );
+  return <audio ref={controls.audioRef} />;
 }
 
 const file = (name = "song.mp3") =>

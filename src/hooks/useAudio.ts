@@ -7,6 +7,8 @@ import {
 } from "@/audio/audioGraph";
 import { getAudioFileError } from "@/utils/audioFile";
 import { probeAudio } from "@/utils/probeAudio";
+import { createElementPlayer } from "@/audio/elementPlayer";
+import type { Player } from "@/audio/player";
 
 // A file the browser can't decode: trying again won't help.
 const UNREADABLE_MESSAGE = "Can't read this file. Choose another";
@@ -31,6 +33,7 @@ function cancelPlayRequest(playback: PlaybackRequest) {
 
 export function useAudio() {
   const audioRef = useRef<HTMLAudioElement>(null);
+  const playerRef = useRef<Player | null>(null);
   const objectURLRef = useRef<string | null>(null);
   const contextRef = useRef<AudioContext | null>(null);
   const graphRef = useRef<AudioGraph | null>(null);
@@ -80,7 +83,8 @@ export function useAudio() {
         return;
       }
       cancelPlayRequest(playbackRef.current);
-      audioRef.current?.pause();
+      playerRef.current?.pause();
+      playerRef.current?.load(url);
       if (objectURLRef.current) URL.revokeObjectURL(objectURLRef.current);
       objectURLRef.current = url;
       unreadableRef.current = false;
@@ -95,12 +99,12 @@ export function useAudio() {
   }, []);
 
   const togglePlayback = useCallback(async () => {
-    const audio = audioRef.current;
-    if (!audio || !objectURLRef.current || unreadableRef.current) return;
+    const player = playerRef.current;
+    if (!player || !objectURLRef.current || unreadableRef.current) return;
 
-    if (!audio.paused || playbackRef.current.pending) {
+    if (!player.paused || playbackRef.current.pending) {
       cancelPlayRequest(playbackRef.current);
-      audio.pause();
+      player.pause();
       return;
     }
 
@@ -118,32 +122,30 @@ export function useAudio() {
         created.onstatechange = () => {
           if (created.state === "running" || playbackRef.current.pending)
             return;
-          if (!audio.paused) audio.pause();
+          if (!player.paused) player.pause();
         };
         context = contextRef.current = created;
       }
       if (!graphRef.current) {
-        const graph = createAudioGraph(context, audio);
+        const graph = createAudioGraph(context, player.connect(context));
         graphRef.current = graph;
         const settings = settingsRef.current;
         graph.setReverb(settings.reverb);
         graph.setVolume(settings.volume);
         settings.eq.forEach((gain, index) => graph.setEQ(index, gain));
       }
-      audio.preservesPitch = false;
-      audio.playbackRate = settingsRef.current.speed;
       // Any state but running needs waking: iOS also has "interrupted". Both
       // calls are made now, inside the tap, which is when iOS allows them. A
-      // newer upload, stop, or unmount pauses the element itself.
+      // newer upload, stop, or unmount pauses the player itself.
       const waking =
         context.state === "running" || context.state === "closed"
           ? null
           : context.resume();
-      await Promise.all([waking, audio.play()]);
+      await Promise.all([waking, player.play()]);
     } catch (reason) {
       if (request === playbackRef.current.request) {
-        // The element may have started even though the output didn't.
-        audio.pause();
+        // The player may have started even though the output didn't.
+        player.pause();
         setIsPlaying(false);
         if (reason instanceof DOMException && reason.name === "NotSupportedError") {
           unreadableRef.current = true;
@@ -160,24 +162,15 @@ export function useAudio() {
   }, []);
 
   const seek = useCallback((value: number) => {
-    const audio = audioRef.current;
-    if (
-      !audio ||
-      !Number.isFinite(value) ||
-      !Number.isFinite(audio.duration) ||
-      audio.duration <= 0
-    )
-      return;
-    audio.currentTime = Math.min(audio.duration, Math.max(0, value));
-    setProgress(audio.currentTime);
+    const position = playerRef.current?.seek(value) ?? null;
+    if (position !== null) setProgress(position);
   }, []);
 
   const updateSpeed = useCallback((value: number) => {
     if (!Number.isFinite(value)) return;
     const speed = Math.min(2, Math.max(0.5, value));
     settingsRef.current.speed = speed;
-    const audio = audioRef.current;
-    if (audio && audio.playbackRate !== speed) audio.playbackRate = speed;
+    playerRef.current?.setSpeed(speed);
   }, []);
 
   const updateReverb = useCallback((value: number) => {
@@ -208,45 +201,31 @@ export function useAudio() {
     // keeps mounted, before first upload
     const audio = audioRef.current;
     if (!audio) return;
+    const player = createElementPlayer(audio);
+    player.setSpeed(settingsRef.current.speed);
+    playerRef.current = player;
     const playback = playbackRef.current;
-    const onTimeUpdate = () =>
-      setProgress(Number.isFinite(audio.currentTime) ? audio.currentTime : 0);
-    const onMetadata = () => {
-      setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
-      audio.preservesPitch = false;
-      audio.playbackRate = settingsRef.current.speed;
-    };
-    const onPlay = () => setIsPlaying(true);
-    const onPause = () => setIsPlaying(false);
-    const onError = () => {
-      cancelPlayRequest(playback);
-      unreadableRef.current = true;
-      setUnreadable(true);
-      setIsPlaying(false);
-      setDuration(0);
-      setProgress(0);
-      setError(UNREADABLE_MESSAGE);
-    };
-    audio.addEventListener("timeupdate", onTimeUpdate);
-    audio.addEventListener("loadedmetadata", onMetadata);
-    audio.addEventListener("durationchange", onMetadata);
-    audio.addEventListener("play", onPlay);
-    audio.addEventListener("pause", onPause);
-    audio.addEventListener("ended", onPause);
-    audio.addEventListener("error", onError);
+    const unsubscribe = player.subscribe({
+      time: () => setProgress(player.currentTime),
+      duration: () => setDuration(player.duration),
+      play: () => setIsPlaying(true),
+      pause: () => setIsPlaying(false),
+      error: () => {
+        cancelPlayRequest(playback);
+        unreadableRef.current = true;
+        setUnreadable(true);
+        setIsPlaying(false);
+        setDuration(0);
+        setProgress(0);
+        setError(UNREADABLE_MESSAGE);
+      },
+    });
 
     return () => {
       cancelPlayRequest(playback);
-      audio.removeEventListener("timeupdate", onTimeUpdate);
-      audio.removeEventListener("loadedmetadata", onMetadata);
-      audio.removeEventListener("durationchange", onMetadata);
-      audio.removeEventListener("play", onPlay);
-      audio.removeEventListener("pause", onPause);
-      audio.removeEventListener("ended", onPause);
-      audio.removeEventListener("error", onError);
-      audio.pause();
-      audio.removeAttribute("src");
-      audio.load();
+      unsubscribe();
+      player.dispose();
+      playerRef.current = null;
       if (probeRef.current) {
         probeRef.current.cancel();
         URL.revokeObjectURL(probeRef.current.url);

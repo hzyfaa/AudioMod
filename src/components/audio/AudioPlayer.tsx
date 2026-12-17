@@ -125,7 +125,7 @@ export function AudioPlayer() {
         aria-label="Player"
         className="flex min-w-0 flex-col items-center gap-6"
       >
-        <audio preload="metadata" ref={audioRef} src={audioFile ?? undefined} />
+        <audio preload="metadata" ref={audioRef} />
         {audioFile ? (
           <>
             {/* The orb belongs to a loaded file: the first page is just the

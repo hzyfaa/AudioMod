@@ -11,17 +11,13 @@ import {
 // The website's sliders and settings use the extension's bands and volume range.
 export { DEFAULT_VOLUME, EQ_FREQUENCIES, MAX_VOLUME };
 
-/** One effects chain per audio element, reused when its file changes. */
-export function createAudioGraph(
-  context: AudioContext,
-  audio: HTMLAudioElement,
-) {
+/** One effects chain per player, fed by its source and reused when the file changes. */
+export function createAudioGraph(context: AudioContext, source: AudioNode) {
   const volume = createVolume(context);
   const equalizer = createEqualizer(context);
   // Builds its impulse once here, not on every upload.
   const reverb = createReverb(context);
 
-  const source = context.createMediaElementSource(audio);
   source.connect(equalizer.input);
   equalizer.output.connect(reverb.input);
   reverb.output.connect(volume.input);

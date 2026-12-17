@@ -20,7 +20,7 @@ function setup() {
   const context = new MockAudioContext();
   const graph = createAudioGraph(
     context as unknown as AudioContext,
-    document.createElement("audio"),
+    context.source as unknown as AudioNode,
   );
   // Creation order: the volume, then the shared reverb's input, output, dry and wet.
   const [volume, input, output, dry, wet] = context.gains;
@@ -103,7 +103,7 @@ describe("audio effects", () => {
     website.sampleRate = 48000;
     const graph = createAudioGraph(
       website as unknown as AudioContext,
-      document.createElement("audio"),
+      website.source as unknown as AudioNode,
     );
     const extension = new MockAudioContext();
     extension.sampleRate = 48000;
