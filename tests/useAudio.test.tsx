@@ -7,14 +7,17 @@ import { MockAudioContext } from "./audioMock";
 // The probe needs a real decoder (tests/probeAudio.test.ts covers it). Here a
 // file is readable at once, unless a test takes the answer into its own hands.
 const probe = vi.hoisted(() => ({
-  answer: null as null | ((readable: boolean) => void),
+  answer: null as null | ((readable: boolean, duration: number | null) => void),
   manual: false,
   cancel: vi.fn(),
 }));
 vi.mock("../src/utils/probeAudio", () => ({
-  probeAudio: (_url: string, done: (readable: boolean) => void) => {
+  probeAudio: (
+    _url: string,
+    done: (readable: boolean, duration: number | null) => void,
+  ) => {
     if (probe.manual) probe.answer = done;
-    else done(true);
+    else done(true, null);
     return probe.cancel;
   },
 }));
@@ -275,7 +278,7 @@ describe("audio lifecycle", () => {
     upload("broken.mp3");
     expect(controls.audioFile).toBe("blob:test-1");
     expect(controls.isPlaying).toBe(true);
-    act(() => probe.answer!(false));
+    act(() => probe.answer!(false, null));
     expect(controls.audioFile).toBe("blob:test-1");
     expect(controls.fileName).toBe("song");
     expect(controls.isPlaying).toBe(true);
@@ -288,7 +291,7 @@ describe("audio lifecycle", () => {
     render(<Player />);
     probe.manual = true;
     upload("broken.mp3");
-    act(() => probe.answer!(false));
+    act(() => probe.answer!(false, null));
     expect(controls.audioFile).toBeNull();
     expect(controls.error).toBe("Can't read this file. Choose another");
   });
@@ -301,9 +304,9 @@ describe("audio lifecycle", () => {
     upload("new.mp3");
     expect(probe.cancel).toHaveBeenCalled();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:test-1");
-    act(() => stale(true));
+    act(() => stale(true, null));
     expect(controls.audioFile).toBeNull();
-    act(() => probe.answer!(true));
+    act(() => probe.answer!(true, null));
     expect(controls.fileName).toBe("new");
   });
 

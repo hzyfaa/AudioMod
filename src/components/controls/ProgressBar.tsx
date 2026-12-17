@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { RangeBar } from "@/components/controls/RangeBar";
 
 interface ProgressBarProps {
@@ -30,9 +30,18 @@ export function ProgressBar({
   onSeek,
   before,
 }: ProgressBarProps) {
+  // Where the bar is being dragged to. The song seeks there only when it is
+  // let go: seeking on every move makes the audio choppy.
+  const [scrub, setScrub] = useState<number | null>(null);
+  const seekTo = (time: number) => {
+    setScrub(null);
+    onSeek(time);
+  };
+
   const canSeek = Number.isFinite(duration) && duration > 0;
-  const safeTime = Number.isFinite(currentTime)
-    ? Math.max(0, Math.min(currentTime, canSeek ? duration : 0))
+  const shownTime = scrub ?? currentTime;
+  const safeTime = Number.isFinite(shownTime)
+    ? Math.max(0, Math.min(shownTime, canSeek ? duration : 0))
     : 0;
   return (
     <div role="group" aria-label="Playback" className="transport">
@@ -48,10 +57,11 @@ export function ProgressBar({
             step={0.1}
             value={safeTime}
             valueText={`${formatTime(safeTime)} of ${formatTime(duration)}`}
-            onValueChange={onSeek}
+            onValueChange={setScrub}
+            onCommit={seekTo}
           />
           <div className="transport-times">
-            <span>{formatTime(currentTime)}</span>
+            <span>{formatTime(shownTime)}</span>
             <span>{formatTime(duration)}</span>
           </div>
         </div>

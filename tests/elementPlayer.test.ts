@@ -21,8 +21,13 @@ afterEach(() => {
 
 describe("element player", () => {
   it("loads a song into the element", () => {
-    player.load("blob:song");
+    player.load({ url: "blob:song" });
     expect(audio.getAttribute("src")).toBe("blob:song");
+  });
+
+  it("repeats the song when it ends", () => {
+    player.load({ url: "blob:song" });
+    expect(audio.loop).toBe(true);
   });
 
   it("feeds the effects from a source made of the element", () => {
@@ -83,7 +88,7 @@ describe("element player", () => {
   });
 
   it("lets go of the song when disposed", () => {
-    player.load("blob:song");
+    player.load({ url: "blob:song" });
     player.dispose();
     expect(audio.pause).toHaveBeenCalled();
     expect(audio.hasAttribute("src")).toBe(false);

@@ -10,9 +10,15 @@ export function createElementPlayer(audio: HTMLAudioElement): Player {
   const finite = (seconds: number) => (Number.isFinite(seconds) ? seconds : 0);
 
   return {
-    load(url) {
-      audio.src = url;
+    prepare(url, _file, _duration, ready) {
+      ready({ url });
+      return () => {};
     },
+    load(song) {
+      audio.src = song.url;
+      audio.loop = true;
+    },
+    liveSpeed: true,
     connect: (context) => context.createMediaElementSource(audio),
     play() {
       applySpeed();

@@ -22,8 +22,16 @@ describe("probeAudio", () => {
     expect(element.getAttribute("src")).toBe("blob:a");
     expect(done).not.toHaveBeenCalled();
     element.dispatchEvent(new Event("loadedmetadata"));
-    expect(done).toHaveBeenCalledExactlyOnceWith(true);
+    expect(done).toHaveBeenCalledExactlyOnceWith(true, null);
     expect(element.hasAttribute("src")).toBe(false);
+  });
+
+  it("passes on how long the song is", () => {
+    const done = vi.fn();
+    probeAudio("blob:a", done);
+    Object.defineProperty(element, "duration", { configurable: true, value: 253 });
+    element.dispatchEvent(new Event("loadedmetadata"));
+    expect(done).toHaveBeenCalledExactlyOnceWith(true, 253);
   });
 
   it("says unreadable on an error, once", () => {
@@ -31,14 +39,14 @@ describe("probeAudio", () => {
     probeAudio("blob:a", done);
     element.dispatchEvent(new Event("error"));
     element.dispatchEvent(new Event("loadedmetadata"));
-    expect(done).toHaveBeenCalledExactlyOnceWith(false);
+    expect(done).toHaveBeenCalledExactlyOnceWith(false, null);
   });
 
   it("lets the file through if the browser says nothing for 4 s", () => {
     const done = vi.fn();
     probeAudio("blob:a", done);
     vi.advanceTimersByTime(4000);
-    expect(done).toHaveBeenCalledExactlyOnceWith(true);
+    expect(done).toHaveBeenCalledExactlyOnceWith(true, null);
   });
 
   it("says nothing after it is cancelled", () => {

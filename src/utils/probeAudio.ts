@@ -5,12 +5,12 @@ const SILENT_LIMIT_MS = 4000;
 
 /**
  * Asks the browser whether it can read the audio at `url`, in an element of
- * its own, so a song that is playing is not touched. Calls `done` once, and
- * returns a function that cancels the question.
+ * its own, so a song that is playing is not touched. Calls `done` once, with
+ * the length in seconds if the browser gave one, and returns a function that cancels the question.
  */
 export function probeAudio(
   url: string,
-  done: (readable: boolean) => void,
+  done: (readable: boolean, duration: number | null) => void,
 ): () => void {
   const audio = document.createElement("audio");
   const cancel = () => {
@@ -21,8 +21,10 @@ export function probeAudio(
     audio.load();
   };
   const answer = (readable: boolean) => {
+    // Read before cancel() lets go of the file.
+    const { duration } = audio;
     cancel();
-    done(readable);
+    done(readable, Number.isFinite(duration) && duration > 0 ? duration : null);
   };
   const onReadable = () => answer(true);
   const onUnreadable = () => answer(false);

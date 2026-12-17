@@ -7,7 +7,7 @@ import {
 } from "@/audio/audioGraph";
 import { getAudioFileError } from "@/utils/audioFile";
 import { probeAudio } from "@/utils/probeAudio";
-import { createElementPlayer } from "@/audio/elementPlayer";
+import { createPlayer } from "@/audio/createPlayer";
 import type { Player } from "@/audio/player";
 
 // A file the browser can't decode: trying again won't help.
@@ -54,6 +54,7 @@ export function useAudio() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [unreadable, setUnreadable] = useState(false);
+  const [liveSpeed, setLiveSpeed] = useState(true);
 
   const uploadAudio = useCallback((file: File) => {
     // The newest choice wins, even over one that is still being checked.
@@ -74,28 +75,42 @@ export function useAudio() {
     const url = URL.createObjectURL(file);
     const probe = { url, cancel: () => {} };
     probeRef.current = probe;
-    probe.cancel = probeAudio(url, (readable) => {
-      if (probeRef.current !== probe) return;
-      probeRef.current = null;
+    let cancelPrepare = () => {};
+    const cancelProbe = probeAudio(url, (readable, length) => {
+      const player = playerRef.current;
+      if (probeRef.current !== probe || !player) return;
       if (!readable) {
+        probeRef.current = null;
         URL.revokeObjectURL(url);
         setError(UNREADABLE_MESSAGE);
         return;
       }
-      cancelPlayRequest(playbackRef.current);
-      playerRef.current?.pause();
-      playerRef.current?.load(url);
-      if (objectURLRef.current) URL.revokeObjectURL(objectURLRef.current);
-      objectURLRef.current = url;
-      unreadableRef.current = false;
-      setUnreadable(false);
-      setAudioFile(url);
-      setFileName(file.name.replace(/\.[^/.]+$/, ""));
-      setProgress(0);
-      setDuration(0);
-      setIsPlaying(false);
-      setError(null);
+      // Still the pending choice until it is ready, so a newer one can
+      // cancel it here too.
+      cancelPrepare = player.prepare(url, file, length, (song) => {
+        if (probeRef.current !== probe) return;
+        probeRef.current = null;
+        cancelPlayRequest(playbackRef.current);
+        player.pause();
+        if (objectURLRef.current) URL.revokeObjectURL(objectURLRef.current);
+        objectURLRef.current = url;
+        unreadableRef.current = false;
+        setUnreadable(false);
+        setAudioFile(url);
+        setFileName(file.name.replace(/\.[^/.]+$/, ""));
+        setProgress(0);
+        setDuration(0);
+        setIsPlaying(false);
+        setError(null);
+        // After the resets: a decoded song reports its length at once.
+        player.load(song);
+        setLiveSpeed(player.liveSpeed);
+      });
     });
+    probe.cancel = () => {
+      cancelProbe();
+      cancelPrepare();
+    };
   }, []);
 
   const togglePlayback = useCallback(async () => {
@@ -201,7 +216,7 @@ export function useAudio() {
     // keeps mounted, before first upload
     const audio = audioRef.current;
     if (!audio) return;
-    const player = createElementPlayer(audio);
+    const player = createPlayer(audio);
     player.setSpeed(settingsRef.current.speed);
     playerRef.current = player;
     const playback = playbackRef.current;
@@ -251,6 +266,7 @@ export function useAudio() {
     isPlaying,
     error,
     unreadable,
+    liveSpeed,
     uploadAudio,
     togglePlayback,
     seek,

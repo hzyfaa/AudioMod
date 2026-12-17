@@ -21,6 +21,7 @@ export function AudioPlayer() {
     isPlaying,
     error,
     unreadable,
+    liveSpeed,
     uploadAudio,
     togglePlayback,
     updateSpeed,
@@ -47,8 +48,9 @@ export function AudioPlayer() {
     updateEQ(index, value);
   };
   const titleId = useId();
-  // Speed reaches the audio only when the slider is let go: iOS Safari drops
-  // audio every time the rate is set. The number and the orb follow the drag.
+  // Speed changes as the slider moves, except for a song that drops audio on
+  // every change (iOS, too long to decode): that one changes when the slider
+  // is let go. The number and the orb follow the drag either way.
   const commitSpeed = useCallback(
     (value: number) => {
       setSpeed(value);
@@ -182,7 +184,7 @@ export function AudioPlayer() {
           <div role="group" aria-label="Slowed and reverb" className="pool">
             <SpeedSlider
               value={speed}
-              onChange={setSpeed}
+              onChange={liveSpeed ? commitSpeed : setSpeed}
               onCommit={commitSpeed}
             />
             <ReverbSlider value={reverb} onChange={changeReverb} />

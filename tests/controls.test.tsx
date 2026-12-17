@@ -242,6 +242,74 @@ describe("scrubber", () => {
     expect(onSeek).toHaveBeenLastCalledWith(60);
   });
 
+  // Seeking on every move makes the audio choppy (iPhone test, 2026-12-16).
+  describe("dragging", () => {
+    function setup() {
+      const onSeek = vi.fn();
+      const view = render(
+        <ProgressBar currentTime={42} duration={200} onSeek={onSeek} />,
+      );
+      const position = slider("Playback position");
+      placeBar(position);
+      return { onSeek, view, position };
+    }
+    const touch = (clientX: number) => ({
+      pointerType: "touch",
+      pointerId: 1,
+      clientX,
+    });
+
+    it("mouse: the bar and the time follow, the song seeks on release", () => {
+      const { onSeek, position } = setup();
+
+      fireEvent.input(position, { target: { value: "90" } });
+      fireEvent.input(position, { target: { value: "125" } });
+      expect(onSeek).not.toHaveBeenCalled();
+      expect(position.value).toBe("125");
+      expect(screen.getByText("2:05")).toBeTruthy();
+
+      fireEvent.change(position);
+      expect(onSeek).toHaveBeenCalledExactlyOnceWith(125);
+    });
+
+    it("touch: the bar follows the finger, the song seeks when it lifts", () => {
+      const { onSeek, position } = setup();
+
+      fireEvent.pointerDown(position, touch(150));
+      fireEvent.pointerMove(position, touch(200));
+      expect(onSeek).not.toHaveBeenCalled();
+      expect(position.value).toBe("100");
+
+      fireEvent.pointerUp(position, touch(200));
+      expect(onSeek).toHaveBeenCalledExactlyOnceWith(100);
+    });
+
+    it("the song playing on doesn't pull the bar from under the finger", () => {
+      const { onSeek, view, position } = setup();
+
+      fireEvent.pointerDown(position, touch(150));
+      fireEvent.pointerMove(position, touch(200));
+      view.rerender(
+        <ProgressBar currentTime={43} duration={200} onSeek={onSeek} />,
+      );
+
+      expect(position.value).toBe("100");
+    });
+
+    it("after letting go, the bar follows the song again", () => {
+      const { onSeek, view, position } = setup();
+
+      fireEvent.pointerDown(position, touch(150));
+      fireEvent.pointerMove(position, touch(200));
+      fireEvent.pointerUp(position, touch(200));
+      view.rerender(
+        <ProgressBar currentTime={101} duration={200} onSeek={onSeek} />,
+      );
+
+      expect(position.value).toBe("101");
+    });
+  });
+
   it("is disabled until the length is known", () => {
     render(<ProgressBar currentTime={0} duration={NaN} onSeek={vi.fn()} />);
 

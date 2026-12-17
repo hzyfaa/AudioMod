@@ -16,11 +16,26 @@ vi.mock("../extension/orb.js", () => ({
 
 // Every file here is readable; tests/useAudio.test.tsx covers the check.
 vi.mock("../src/utils/probeAudio", () => ({
-	probeAudio: (_url: string, done: (readable: boolean) => void) => {
-		done(true);
+	probeAudio: (
+		_url: string,
+		done: (readable: boolean, duration: number | null) => void,
+	) => {
+		done(true, null);
 		return () => {};
 	},
 }));
+
+// Whether the loaded song's speed can change on every move of the slider.
+const song = vi.hoisted(() => ({ liveSpeed: true }));
+vi.mock("@/audio/createPlayer", async () => {
+	const { createElementPlayer } = await import("../src/audio/elementPlayer");
+	return {
+		createPlayer: (audio: HTMLAudioElement) =>
+			Object.defineProperty(createElementPlayer(audio), "liveSpeed", {
+				get: () => song.liveSpeed,
+			}),
+	};
+});
 
 const { AudioPlayer } = await import("../src/components/audio/AudioPlayer");
 
@@ -34,6 +49,7 @@ function choose(file: File) {
 }
 
 beforeEach(() => {
+	song.liveSpeed = true;
 	MockAudioContext.instances = [];
 	vi.stubGlobal("AudioContext", MockAudioContext);
 	let count = 0;
@@ -308,8 +324,9 @@ describe("per-control reset (DESIGN.md \"Per-control reset\")", () => {
 
 // iOS Safari drops audio each time playbackRate is set, so a drag must set
 // it once, at the end (iPhone test, 2026-12-16).
-describe("speed is applied when the slider is let go", () => {
-	function load() {
+describe("speed", () => {
+	function load({ liveSpeed = false } = {}) {
+		song.liveSpeed = liveSpeed;
 		const { container } = render(<AudioPlayer />);
 		choose(audioFile("Night Drive.mp3"));
 		const audio = container.querySelector("audio")!;
@@ -335,6 +352,25 @@ describe("speed is applied when the slider is let go", () => {
 		clientX,
 	});
 
+	it("changes as the slider moves, where that is smooth", () => {
+		const { speed, writes } = load({ liveSpeed: true });
+
+		fireEvent.input(speed, { target: { value: "0.9" } });
+		expect(writes).toEqual([0.9]);
+		fireEvent.input(speed, { target: { value: "0.8" } });
+		expect(writes).toEqual([0.9, 0.8]);
+	});
+
+	it("follows a finger too, where that is smooth", () => {
+		const { speed, writes } = load({ liveSpeed: true });
+
+		fireEvent.pointerDown(speed, touch(50));
+		fireEvent.pointerMove(speed, touch(30));
+
+		expect(writes).toEqual([0.8]);
+	});
+
+	// An iPhone song too long to decode is played with the element.
 	it("mouse: the number follows the drag, the audio changes on release", () => {
 		const { speed, writes } = load();
 
