@@ -22,6 +22,7 @@ export class MockAudioContext {
   sampleRate = 100;
   currentTime = 0;
   state = "running";
+  onstatechange: (() => void) | null = null;
 
   destination = mockNode();
   gains: ReturnType<typeof mockNode>[] = [];

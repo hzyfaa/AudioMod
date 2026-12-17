@@ -164,7 +164,7 @@ describe("audio lifecycle", () => {
     expect(controls.error).toBe("Can't read this file. Choose another");
   });
 
-  it("does not start a new file when an older context-resume request completes", async () => {
+  it("does not leave a new file playing when an older context-resume request completes", async () => {
     render(<Player />);
     upload();
     await act(() => controls.togglePlayback());
@@ -187,7 +187,7 @@ describe("audio lifecycle", () => {
       resume();
       await pending;
     });
-    expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1);
+    expect(controls.audioRef.current!.paused).toBe(true);
     expect(controls.isPlaying).toBe(false);
     expect(controls.error).toBeNull();
   });
@@ -354,5 +354,110 @@ describe("audio lifecycle", () => {
     expect(controls.progress).toBe(0);
     act(() => controls.seek(NaN));
     expect(audio.currentTime).toBe(0);
+  });
+});
+
+// iPhone Safari (the user's device tests, 2026-12-16).
+describe("iOS audio session", () => {
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, "audioSession");
+  });
+
+  it("tells iOS the page is a music player, so it plays when locked", async () => {
+    const session = { type: "auto" };
+    Object.defineProperty(navigator, "audioSession", {
+      configurable: true,
+      value: session,
+    });
+    render(<Player />);
+    upload();
+    expect(session.type).toBe("auto");
+    await act(() => controls.togglePlayback());
+    expect(session.type).toBe("playback");
+  });
+
+  it("plays where there is no audio session to set", async () => {
+    expect("audioSession" in navigator).toBe(false);
+    render(<Player />);
+    upload();
+    await act(() => controls.togglePlayback());
+    expect(controls.isPlaying).toBe(true);
+  });
+
+  it.each(["interrupted", "suspended"])(
+    "wakes a context that is %s when Play is pressed",
+    async (state) => {
+      render(<Player />);
+      upload();
+      await act(() => controls.togglePlayback());
+      await act(() => controls.togglePlayback());
+      const context = MockAudioContext.instances[0];
+      context.resume.mockClear();
+      context.state = state;
+      await act(() => controls.togglePlayback());
+      expect(context.resume).toHaveBeenCalledTimes(1);
+      expect(controls.isPlaying).toBe(true);
+    },
+  );
+
+  it("asks to play in the tap itself, without waiting for the context to wake", async () => {
+    render(<Player />);
+    upload();
+    await act(() => controls.togglePlayback());
+    await act(() => controls.togglePlayback());
+    const context = MockAudioContext.instances[0];
+    context.state = "interrupted";
+    let resume!: () => void;
+    context.resume.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resume = resolve;
+        }),
+    );
+    vi.mocked(HTMLMediaElement.prototype.play).mockClear();
+    let pending!: Promise<void>;
+    act(() => {
+      pending = controls.togglePlayback();
+    });
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      resume();
+      await pending;
+    });
+  });
+
+  it("does not leave the song running silently if the context won't wake", async () => {
+    render(<Player />);
+    upload();
+    await act(() => controls.togglePlayback());
+    await act(() => controls.togglePlayback());
+    const context = MockAudioContext.instances[0];
+    context.state = "interrupted";
+    context.resume.mockRejectedValueOnce(new Error("still interrupted"));
+    await act(() => controls.togglePlayback());
+    expect(controls.audioRef.current!.paused).toBe(true);
+    expect(controls.isPlaying).toBe(false);
+    expect(controls.error).toBe("Couldn't play this file. Try again");
+  });
+
+  it("pauses the song when iOS interrupts the output, so the button says Play", async () => {
+    render(<Player />);
+    upload();
+    await act(() => controls.togglePlayback());
+    const context = MockAudioContext.instances[0];
+    act(() => {
+      context.state = "interrupted";
+      context.onstatechange?.();
+    });
+    expect(controls.audioRef.current!.paused).toBe(true);
+    expect(controls.isPlaying).toBe(false);
+  });
+
+  it("keeps playing when the context reports that it is running", async () => {
+    render(<Player />);
+    upload();
+    await act(() => controls.togglePlayback());
+    act(() => MockAudioContext.instances[0].onstatechange?.());
+    expect(controls.isPlaying).toBe(true);
   });
 });

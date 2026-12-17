@@ -13,6 +13,16 @@ const UNREADABLE_MESSAGE = "Can't read this file. Choose another";
 
 type PlaybackRequest = { request: number; pending: boolean };
 
+// Tells iOS this page is a music player. Without it, Safari stops Web Audio
+// (which the effects run on) when the phone is locked or Safari is left. It
+// also plays with the silent switch on. Other browsers don't have this.
+function setMusicAudioSession() {
+  const { audioSession } = navigator as Navigator & {
+    audioSession?: { type: string };
+  };
+  if (audioSession) audioSession.type = "playback";
+}
+
 // Make any play request still in progress stale, so it can't start playback.
 function cancelPlayRequest(playback: PlaybackRequest) {
   playback.request++;
@@ -99,8 +109,19 @@ export function useAudio() {
     setError(null);
     try {
       // Initialize/resume in a user gesture, not an upload effect.
-      const context = contextRef.current ?? new AudioContext();
-      contextRef.current = context;
+      setMusicAudioSession();
+      let context = contextRef.current;
+      if (!context) {
+        const created = new AudioContext();
+        // iOS takes the output away when headphones come out, or for a call.
+        // Pause with it, so the button says Play and the next tap wakes it.
+        created.onstatechange = () => {
+          if (created.state === "running" || playbackRef.current.pending)
+            return;
+          if (!audio.paused) audio.pause();
+        };
+        context = contextRef.current = created;
+      }
       if (!graphRef.current) {
         const graph = createAudioGraph(context, audio);
         graphRef.current = graph;
@@ -109,14 +130,20 @@ export function useAudio() {
         graph.setVolume(settings.volume);
         settings.eq.forEach((gain, index) => graph.setEQ(index, gain));
       }
-      if (context.state === "suspended") await context.resume();
-      // A newer upload, stop, or unmount invalidates this request.
-      if (request !== playbackRef.current.request) return;
       audio.preservesPitch = false;
       audio.playbackRate = settingsRef.current.speed;
-      await audio.play();
+      // Any state but running needs waking: iOS also has "interrupted". Both
+      // calls are made now, inside the tap, which is when iOS allows them. A
+      // newer upload, stop, or unmount pauses the element itself.
+      const waking =
+        context.state === "running" || context.state === "closed"
+          ? null
+          : context.resume();
+      await Promise.all([waking, audio.play()]);
     } catch (reason) {
       if (request === playbackRef.current.request) {
+        // The element may have started even though the output didn't.
+        audio.pause();
         setIsPlaying(false);
         if (reason instanceof DOMException && reason.name === "NotSupportedError") {
           unreadableRef.current = true;
