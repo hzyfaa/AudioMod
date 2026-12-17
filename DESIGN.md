@@ -201,9 +201,9 @@ Flat. There are no shadows and no borders around groups. Depth comes only from l
 
 ### Orb
 *The signature component and the only button that matters: a sphere of dust that starts and stops AudioMod on this tab.*
-- **Build:** a real `<button>` (120 × 120 px, transparent) with a `<canvas>` (170 × 170 px, drawn at the device pixel ratio, `aria-hidden`) for the dots. About 900 dots; 70% near the surface, 30% inside.
+- **Build:** a real `<button>` (120 × 120 px, transparent) with a `<canvas>` (170 × 170 px, drawn at the device pixel ratio, `aria-hidden`) for the dots. About 900 dots; while on, 70% are near the surface and 30% inside.
 - **Name:** "Start AudioMod on this tab" when off, "Stop AudioMod on this tab" when on. No icon or text on the orb, ever.
-- **Off (condensed):** the dots pack into a small solid sphere about 52 px across (dot radius 1.0–1.3 px), lit softly from the top left; dots inside and on the far side stay dark. Each dot has a fixed resting place (an even golden-angle layout), so the off orb looks identical every time.
+- **Off (condensed):** the dots pack into a small solid sphere about 52 px across (dot radius 1.0–1.3 px), lit softly from the top left; every dot rests on the surface, so there are no holes, and dots on the far side stay dark. Each dot has a fixed resting place (an even golden-angle layout), so the off orb looks identical every time.
 - **Hover and keyboard focus:** the orb springs about 7% larger with a small bounce. Focus also shows the focus ring (2 px Teal Glow, 4 px offset).
 - **Start:** the sphere atomizes: every dot springs outward to its free place (slight overshoot, then settle) and shrinks to fine dust (radius 0.35–1.0 px); colour flows from the centre to the edge; the indigo glow comes up.
 - **On:** no rotation. The cloud slowly changes shape (soft bulges form and melt, a gentle stretch and squash) and each dot drifts over the surface on its own axis. **Speed sets the tempo** (0.5× moves at half pace, 2× at double). **Reverb sets the spread:** the cloud grows from about 84 to 106 px across, up to 45% of the dots move to faint outer layers that repeat the shape 0.45 s and 0.9 s later (the echo), and up to 35% fade out. Changes follow a slider within about 0.4 s. Volume and EQ do not affect the orb.

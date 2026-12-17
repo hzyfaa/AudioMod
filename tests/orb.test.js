@@ -73,6 +73,14 @@ function draw(motion, dots = createDots()) {
 const rgbOf = (fill) => fill.match(/rgba\((\d+),(\d+),(\d+),/).slice(1, 4);
 
 describe("orb dust", () => {
+	// A dot resting inside is drawn dark, and leaves a hole in the surface.
+	it("rests with every dot on the surface, so the off sphere has no holes", () => {
+		for (const dot of createDots()) {
+			expect(dot.restR).toBeGreaterThanOrEqual(0.93);
+			expect(dot.restR).toBeLessThanOrEqual(1);
+		}
+	});
+
 	it("is about 900 dots, the same every time, resting on an even sphere", () => {
 		const dots = createDots();
 

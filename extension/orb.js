@@ -82,9 +82,9 @@ export function createDots(count = 900) {
 		const r = surface
 			? 0.86 + 0.14 * random()
 			: 0.22 + 0.62 * Math.pow(random(), 0.6);
-		const restR = surface
-			? 0.93 + 0.07 * evenly(i + 1)
-			: 0.25 + 0.65 * Math.cbrt(evenly(i + 1));
+		// At rest every dot is on the surface: one resting inside would leave
+		// a hole in the sphere.
+		const restR = 0.93 + 0.07 * evenly(i + 1);
 
 		// Free place while on: near the resting direction, loosened, so Start
 		// is an outward spring rather than a shuffle.
@@ -338,12 +338,12 @@ export function drawOrb(context, dots, motion) {
 		const wake = clamp01(col * 1.35 - dot.r * 0.35);
 		const tint = wake * wake * (3 - 2 * wake);
 
-		// Off: grey-lavender, lit from the top left; dots inside and on the
-		// far side stay dark, so the condensed sphere reads as solid.
+		// Off: grey-lavender, lit from the top left; dots on the far side
+		// stay dark, so the condensed sphere reads as solid.
 		const [lx, ly, lz] = LIGHT;
 		const lit = Math.max(0, dot.rest[0] * lx + dot.rest[1] * ly + dot.rest[2] * lz);
 		const front = clamp01((dot.rest[2] + 0.15) / 0.3);
-		const inner = (dot.restR < 0.9 ? 0.12 : 1) * (0.1 + 0.9 * front);
+		const facing = 0.1 + 0.9 * front;
 		const grey = 96 + 128 * lit;
 		const offColour = [grey, grey - 2, grey + 26];
 		const onColour = DUST_COLOURS[dot.colour];
@@ -352,7 +352,7 @@ export function drawOrb(context, dots, motion) {
 		);
 
 		const offAlpha =
-			(0.2 + 0.75 * lit) * inner * (1 + 0.3 * Math.max(0, hov) * (1 - open));
+			(0.2 + 0.75 * lit) * facing * (1 + 0.3 * Math.max(0, hov) * (1 - open));
 		const onAlpha = 0.22 + 0.78 * depth;
 		const alpha =
 			(offAlpha + (onAlpha - offAlpha) * tint) *
