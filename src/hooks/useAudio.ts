@@ -8,6 +8,11 @@ import {
 import { getAudioFileError } from "@/utils/audioFile";
 import { probeAudio } from "@/utils/probeAudio";
 import { createPlayer } from "@/audio/createPlayer";
+import { isIos } from "@/audio/iosPlayer";
+import {
+  createMediaSession,
+  type MediaSessionControls,
+} from "@/audio/mediaSession";
 import type { Player } from "@/audio/player";
 
 // A file the browser can't decode: trying again won't help.
@@ -34,6 +39,7 @@ function cancelPlayRequest(playback: PlaybackRequest) {
 export function useAudio() {
   const audioRef = useRef<HTMLAudioElement>(null);
   const playerRef = useRef<Player | null>(null);
+  const mediaSessionRef = useRef<MediaSessionControls | null>(null);
   const objectURLRef = useRef<string | null>(null);
   const contextRef = useRef<AudioContext | null>(null);
   const graphRef = useRef<AudioGraph | null>(null);
@@ -41,6 +47,9 @@ export function useAudio() {
   // A chosen file that is still being checked, before it replaces the song.
   const probeRef = useRef<{ url: string; cancel: () => void } | null>(null);
   const unreadableRef = useRef(false);
+  // The song should start again when its suspended context comes back.
+  const resumeWithContextRef = useRef(false);
+  const suspendingRef = useRef(false);
   const settingsRef = useRef({
     speed: 1,
     reverb: 0,
@@ -55,6 +64,30 @@ export function useAudio() {
   const [error, setError] = useState<string | null>(null);
   const [unreadable, setUnreadable] = useState(false);
   const [liveSpeed, setLiveSpeed] = useState(true);
+
+  const reportPlayback = useCallback(() => {
+    const player = playerRef.current;
+    if (!player) return;
+    mediaSessionRef.current?.update({
+      playing: !player.paused,
+      position: player.currentTime,
+      duration: player.duration,
+      speed: settingsRef.current.speed,
+    });
+  }, []);
+
+  // iOS shows the page as playing for as long as its context runs, so a pause
+  // on the page suspends it, like a pause on the lock screen does. Play on the
+  // lock screen then resumes it, which starts the song.
+  const suspendOutput = useCallback(() => {
+    const context = contextRef.current;
+    if (!context || context.state !== "running" || !isIos(navigator)) return;
+    resumeWithContextRef.current = true;
+    suspendingRef.current = true;
+    void context.suspend().catch(() => {
+      // Only the lock screen's Play/Pause icon is wrong.
+    });
+  }, []);
 
   const uploadAudio = useCallback((file: File) => {
     // The newest choice wins, even over one that is still being checked.
@@ -91,13 +124,17 @@ export function useAudio() {
         if (probeRef.current !== probe) return;
         probeRef.current = null;
         cancelPlayRequest(playbackRef.current);
+        resumeWithContextRef.current = false;
         player.pause();
+        suspendOutput();
         if (objectURLRef.current) URL.revokeObjectURL(objectURLRef.current);
         objectURLRef.current = url;
         unreadableRef.current = false;
         setUnreadable(false);
         setAudioFile(url);
-        setFileName(file.name.replace(/\.[^/.]+$/, ""));
+        const name = file.name.replace(/\.[^/.]+$/, "");
+        setFileName(name);
+        mediaSessionRef.current?.setSong(name);
         setProgress(0);
         setDuration(0);
         setIsPlaying(false);
@@ -111,15 +148,17 @@ export function useAudio() {
       cancelProbe();
       cancelPrepare();
     };
-  }, []);
+  }, [suspendOutput]);
 
   const togglePlayback = useCallback(async () => {
     const player = playerRef.current;
     if (!player || !objectURLRef.current || unreadableRef.current) return;
+    resumeWithContextRef.current = false;
 
     if (!player.paused || playbackRef.current.pending) {
       cancelPlayRequest(playbackRef.current);
       player.pause();
+      suspendOutput();
       return;
     }
 
@@ -132,12 +171,28 @@ export function useAudio() {
       let context = contextRef.current;
       if (!context) {
         const created = new AudioContext();
-        // iOS takes the output away when headphones come out, or for a call.
-        // Pause with it, so the button says Play and the next tap wakes it.
+        // iOS takes the output away when headphones come out or for a call
+        // ("interrupted"), and for Pause on the lock screen ("suspended").
+        // Pause with it, so the button says Play. Play on the lock screen
+        // doesn't call the page either, it only resumes the context, so a
+        // song that was suspended starts again with it.
         created.onstatechange = () => {
-          if (created.state === "running" || playbackRef.current.pending)
-            return;
-          if (!player.paused) player.pause();
+          if (playbackRef.current.pending) return;
+          if (created.state !== "running") suspendingRef.current = false;
+          if (created.state === "running") {
+            // Still on its way down: this is not a Play from outside.
+            if (suspendingRef.current) return;
+            if (!resumeWithContextRef.current) return;
+            resumeWithContextRef.current = false;
+            player.play().catch(() => {
+              // Still paused, and the button says so.
+            });
+          } else if (!player.paused) {
+            player.pause();
+            resumeWithContextRef.current = created.state === "suspended";
+          } else if (created.state !== "suspended") {
+            resumeWithContextRef.current = false;
+          }
         };
         context = contextRef.current = created;
       }
@@ -152,10 +207,11 @@ export function useAudio() {
       // Any state but running needs waking: iOS also has "interrupted". Both
       // calls are made now, inside the tap, which is when iOS allows them. A
       // newer upload, stop, or unmount pauses the player itself.
+      // A suspend that hasn't finished still reads as running.
+      const awake = context.state === "running" && !suspendingRef.current;
+      suspendingRef.current = false;
       const waking =
-        context.state === "running" || context.state === "closed"
-          ? null
-          : context.resume();
+        awake || context.state === "closed" ? null : context.resume();
       await Promise.all([waking, player.play()]);
     } catch (reason) {
       if (request === playbackRef.current.request) {
@@ -174,19 +230,21 @@ export function useAudio() {
       if (request === playbackRef.current.request)
         playbackRef.current.pending = false;
     }
-  }, []);
+  }, [suspendOutput]);
 
   const seek = useCallback((value: number) => {
     const position = playerRef.current?.seek(value) ?? null;
     if (position !== null) setProgress(position);
-  }, []);
+    reportPlayback();
+  }, [reportPlayback]);
 
   const updateSpeed = useCallback((value: number) => {
     if (!Number.isFinite(value)) return;
     const speed = Math.min(2, Math.max(0.5, value));
     settingsRef.current.speed = speed;
     playerRef.current?.setSpeed(speed);
-  }, []);
+    reportPlayback();
+  }, [reportPlayback]);
 
   const updateReverb = useCallback((value: number) => {
     if (!Number.isFinite(value)) return;
@@ -220,11 +278,38 @@ export function useAudio() {
     player.setSpeed(settingsRef.current.speed);
     playerRef.current = player;
     const playback = playbackRef.current;
+    // The lock screen and media keys press the same Play button as the page.
+    const active = () => !player.paused || playback.pending;
+    const mediaSession = createMediaSession({
+      play: () => {
+        if (!active()) void togglePlayback();
+      },
+      pause: () => {
+        if (active()) void togglePlayback();
+      },
+    });
+    mediaSessionRef.current = mediaSession;
+    let lastTime = 0;
     const unsubscribe = player.subscribe({
-      time: () => setProgress(player.currentTime),
-      duration: () => setDuration(player.duration),
-      play: () => setIsPlaying(true),
-      pause: () => setIsPlaying(false),
+      time: () => {
+        const time = player.currentTime;
+        setProgress(time);
+        // The song repeated: the system would otherwise count past the end.
+        if (time < lastTime) reportPlayback();
+        lastTime = time;
+      },
+      duration: () => {
+        setDuration(player.duration);
+        reportPlayback();
+      },
+      play: () => {
+        setIsPlaying(true);
+        reportPlayback();
+      },
+      pause: () => {
+        setIsPlaying(false);
+        reportPlayback();
+      },
       error: () => {
         cancelPlayRequest(playback);
         unreadableRef.current = true;
@@ -239,6 +324,8 @@ export function useAudio() {
     return () => {
       cancelPlayRequest(playback);
       unsubscribe();
+      mediaSession.dispose();
+      mediaSessionRef.current = null;
       player.dispose();
       playerRef.current = null;
       if (probeRef.current) {
@@ -255,7 +342,7 @@ export function useAudio() {
       });
       contextRef.current = null;
     };
-  }, []);
+  }, [togglePlayback, reportPlayback]);
 
   return {
     audioRef,

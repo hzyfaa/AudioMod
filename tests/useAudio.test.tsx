@@ -385,6 +385,161 @@ describe("iOS audio session", () => {
     expect(controls.isPlaying).toBe(true);
   });
 
+  // Lock-screen pause and play on iOS don't call the page: iOS suspends the
+  // context and later resumes it (logged on an iPhone, 2026-12-17).
+  describe("play and pause from the lock screen", () => {
+    async function playing() {
+      render(<Player />);
+      upload();
+      await act(() => controls.togglePlayback());
+      const context = MockAudioContext.instances[0];
+      const becomes = (state: string) =>
+        act(async () => {
+          context.state = state;
+          context.onstatechange?.();
+        });
+      return becomes;
+    }
+
+    it("pauses the song when the context is suspended", async () => {
+      const becomes = await playing();
+      await becomes("suspended");
+      expect(controls.isPlaying).toBe(false);
+    });
+
+    it("plays it again when the context comes back", async () => {
+      const becomes = await playing();
+      await becomes("suspended");
+      await becomes("running");
+      expect(controls.isPlaying).toBe(true);
+    });
+
+    it("works more than once", async () => {
+      const becomes = await playing();
+      for (let i = 0; i < 3; i++) {
+        await becomes("suspended");
+        expect(controls.isPlaying).toBe(false);
+        await becomes("running");
+        expect(controls.isPlaying).toBe(true);
+      }
+    });
+
+    it("leaves a song that was paused on the page alone", async () => {
+      const becomes = await playing();
+      await act(() => controls.togglePlayback());
+      await becomes("suspended");
+      await becomes("running");
+      expect(controls.isPlaying).toBe(false);
+    });
+
+    it("stays paused after an interruption, like a call", async () => {
+      const becomes = await playing();
+      await becomes("interrupted");
+      await becomes("running");
+      expect(controls.isPlaying).toBe(false);
+    });
+
+    it("stays paused if an interruption follows the lock-screen pause", async () => {
+      const becomes = await playing();
+      await becomes("suspended");
+      await becomes("interrupted");
+      await becomes("running");
+      expect(controls.isPlaying).toBe(false);
+    });
+
+    it("does not start a song chosen in the meantime", async () => {
+      const becomes = await playing();
+      await becomes("suspended");
+      upload("next.mp3");
+      await becomes("running");
+      expect(controls.isPlaying).toBe(false);
+    });
+
+    it("forgets the lock-screen pause once the page's button is used", async () => {
+      const becomes = await playing();
+      await becomes("suspended");
+      await act(() => controls.togglePlayback());
+      expect(controls.isPlaying).toBe(true);
+      await act(() => controls.togglePlayback());
+      await becomes("running");
+      expect(controls.isPlaying).toBe(false);
+    });
+  });
+
+  // iOS shows the page as playing for as long as its context is running.
+  describe("pausing on the page", () => {
+    const onIphone = () =>
+      vi
+        .spyOn(navigator, "userAgent", "get")
+        .mockReturnValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)");
+
+    // After mounting: the player itself is chosen by device too.
+    async function pausedOnThePage({ iphone = false } = {}) {
+      render(<Player />);
+      upload();
+      if (iphone) onIphone();
+      await act(() => controls.togglePlayback());
+      await act(() => controls.togglePlayback());
+      return MockAudioContext.instances[0];
+    }
+
+    it("suspends the context on iOS, so the lock screen says paused", async () => {
+      const context = await pausedOnThePage({ iphone: true });
+      expect(context.suspend).toHaveBeenCalledTimes(1);
+      expect(controls.isPlaying).toBe(false);
+    });
+
+    it("leaves the context alone on other devices", async () => {
+      const context = await pausedOnThePage();
+      expect(context.suspend).not.toHaveBeenCalled();
+    });
+
+    it("can then be played from the lock screen", async () => {
+      const context = await pausedOnThePage({ iphone: true });
+      await act(async () => {
+        context.onstatechange?.();
+        context.state = "running";
+        context.onstatechange?.();
+      });
+      expect(controls.isPlaying).toBe(true);
+    });
+
+    it("stays paused if a call comes in afterwards", async () => {
+      const context = await pausedOnThePage({ iphone: true });
+      await act(async () => {
+        for (const state of ["interrupted", "running"]) {
+          context.state = state;
+          context.onstatechange?.();
+        }
+      });
+      expect(controls.isPlaying).toBe(false);
+    });
+
+    it("wakes the context for a Play tapped before the suspend has finished", async () => {
+      render(<Player />);
+      upload();
+      onIphone();
+      await act(() => controls.togglePlayback());
+      const context = MockAudioContext.instances[0];
+      // Still "running": the suspend is on its way.
+      context.suspend.mockImplementation(() => new Promise<void>(() => {}));
+      await act(() => controls.togglePlayback());
+      context.resume.mockClear();
+      await act(() => controls.togglePlayback());
+      expect(context.resume).toHaveBeenCalledTimes(1);
+      expect(controls.isPlaying).toBe(true);
+    });
+
+    it("suspends when a new song replaces one that was playing", async () => {
+      render(<Player />);
+      upload();
+      onIphone();
+      await act(() => controls.togglePlayback());
+      upload("next.mp3");
+      expect(MockAudioContext.instances[0].suspend).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it.each(["interrupted", "suspended"])(
     "wakes a context that is %s when Play is pressed",
     async (state) => {
