@@ -6,11 +6,11 @@
 
 /* Inter ships inside the extension (SIL Open Font License, see
    fonts/Inter-LICENSE.txt); nothing is loaded from the internet. One variable
-   font file covers every weight. */
+   font file covers weights 400 to 500, Latin only. */
 @font-face {
 	font-family: "Inter";
 	font-style: normal;
-	font-weight: 100 900;
+	font-weight: 400 500;
 	font-display: swap;
 	src: url("fonts/InterVariable.woff2") format("woff2");
 }

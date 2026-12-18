@@ -285,3 +285,64 @@ describe("popup message pill under the orb", () => {
 		expect($("#orb").getAttribute("aria-disabled")).toBe("true");
 	});
 });
+
+describe("popup commands that overlap or fail", () => {
+	const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+	it("says when Stop didn't work", async () => {
+		request.mockRejectedValueOnce(new Error("Something broke"));
+		fireEvent.click($("#orb"));
+
+		await waitFor(() => {
+			expect(speedMessage()).toBe("AudioMod couldn't stop. Try again");
+		});
+		expect($("#orb").dataset.state).toBe("on");
+	});
+
+	it("says when Reset all didn't work", async () => {
+		request.mockRejectedValueOnce(new Error("Something broke"));
+		fireEvent.click($("#reset"));
+
+		await waitFor(() => {
+			expect(speedMessage()).toBe("Speed couldn't be reset");
+		});
+	});
+
+	it("drops a speed step that was waiting when Reset all was pressed", async () => {
+		let finish;
+		request.mockImplementationOnce(
+			() => new Promise((resolve) => (finish = () => resolve({ ...state }))),
+		);
+		fireEvent.input($("#speed"), { target: { value: "0.9" } });
+		fireEvent.input($("#speed"), { target: { value: "0.75" } });
+
+		vi.stubGlobal("matchMedia", () => ({ matches: true }));
+		fireEvent.click($("#reset"));
+		await waitFor(() => {
+			expect(request).toHaveBeenCalledWith(expect.objectContaining({ type: "reset" }));
+		});
+
+		finish();
+		await settle();
+		expect(request).not.toHaveBeenCalledWith(
+			expect.objectContaining({ type: "speed", value: 0.75 }),
+		);
+	});
+
+	it("does not show the tab as on again if its session ended during the Reset glide", async () => {
+		const frames = [];
+		vi.stubGlobal("requestAnimationFrame", (step) => frames.push(step));
+		fireEvent.click($("#reset"));
+		await waitFor(() => expect(frames.length).toBeGreaterThan(0));
+
+		await refresh({ active: false });
+		expect($("#orb").dataset.state).not.toBe("on");
+
+		// Every frame waiting, first at the start of the glide, then past its end.
+		for (const now of [0, 1000, 2000]) {
+			frames.splice(0).forEach((step) => step(now));
+		}
+		await settle();
+		expect($("#orb").dataset.state).toBe("off");
+	});
+});

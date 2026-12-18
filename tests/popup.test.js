@@ -35,7 +35,6 @@ beforeEach(async () => {
 		speed: 1.25,
 		speedMessage: "Speed applies to every player on this tab.",
 		tabId: TAB_ID,
-		tabTitle: "This tab's video",
 	};
 
 	document.body.innerHTML = new DOMParser().parseFromString(
@@ -145,7 +144,6 @@ describe("popup playback controls", () => {
 		state = {
 			...state,
 			tabId: 99,
-			tabTitle: "Other tab's video",
 		};
 
 		// Its own tab's "ended" notice makes the popup ask for status again.

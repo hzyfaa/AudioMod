@@ -9,6 +9,7 @@ export const MESSAGES = {
 	cantRun: "AudioMod can't run on this page",
 	alreadyCaptured: "Stop the other capture, then retry",
 	cantStart: "AudioMod couldn't start. Try again",
+	cantStop: "AudioMod couldn't stop. Try again",
 	speedLive: "Speed is fixed on live streams",
 	speedPage: "Speed can't change on this page",
 	speedFailed: "Speed couldn't change. Try again",

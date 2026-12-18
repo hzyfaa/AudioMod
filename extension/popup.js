@@ -49,6 +49,8 @@ let orbReverb = 0;
 // The first state the popup shows is drawn at once, with no Start animation.
 let firstRender = true;
 let playerCount = 0;
+// Counts states shown, so an animation can tell that a newer one arrived.
+let renderCount = 0;
 
 // Messages (piece 8; wording in messages.js). A condition message stays while
 // it is true; a message about a failed action stays until the next action on
@@ -320,6 +322,7 @@ eqReset.addEventListener("click", () =>
 );
 
 function render(state) {
+	renderCount += 1;
 	// Only trust a state that is about this popup's own tab.
 	active = state.active === true && state.tabId === tabId;
 
@@ -403,6 +406,7 @@ function glideTo(state) {
 	};
 	// Timed from the first frame's own timestamp, so the clock always matches.
 	let started = null;
+	const shownBefore = renderCount;
 
 	return new Promise((resolve) => {
 		const step = (now) => {
@@ -410,6 +414,12 @@ function glideTo(state) {
 			const progress = Math.min(1, (now - started) / RESET_GLIDE_MS);
 			const eased = 1 - (1 - progress) ** 3;
 			const between = (a, b) => a + (b - a) * eased;
+
+			// A newer state was shown meanwhile (the session ended): keep it.
+			if (renderCount !== shownBefore) {
+				resolve();
+				return;
+			}
 
 			if (progress >= 1) {
 				render(state);
@@ -450,6 +460,8 @@ async function runCommand(type, extra = {}) {
 		resetDone = false;
 	}
 	if (type === "reset") speedProblem = "";
+	// A speed step still waiting its turn must not land after this command.
+	if (type !== "status") nextSpeed = null;
 
 	updateControls();
 
@@ -484,6 +496,11 @@ async function runCommand(type, extra = {}) {
 			cantRun = true;
 		} else if (type === "start" || message === MESSAGES.cantLoad) {
 			orbProblem = message;
+		} else if (type === "stop") {
+			// Still on, so the message goes where messages show while on.
+			speedProblem = MESSAGES.cantStop;
+		} else if (type === "reset") {
+			speedProblem = MESSAGES.speedNotReset;
 		}
 	} finally {
 		busy = false;

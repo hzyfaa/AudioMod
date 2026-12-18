@@ -80,16 +80,8 @@ async function getState(tabId) {
 	const audio = await getAudioState(tabId);
 
 	let media = emptyMediaState();
-	let tabTitle = null;
 
 	if (audio.active) {
-		try {
-			const tab = await chrome.tabs.get(tabId);
-			tabTitle = tab.title || `Tab ${tabId}`;
-		} catch {
-			tabTitle = `Tab ${tabId}`;
-		}
-
 		try {
 			media = await runMediaCommand(tabId, audio.sessionId, "read");
 		} catch (error) {
@@ -100,7 +92,6 @@ async function getState(tabId) {
 	return {
 		...audio,
 		...media,
-		tabTitle,
 	};
 }
 
