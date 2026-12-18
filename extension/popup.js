@@ -216,6 +216,11 @@ function drawEqCurve(
 bandControls.forEach((_, index) => showBand(index));
 drawEqCurve();
 
+// A tab that is already on keeps its session on any page, so it can be stopped.
+function unavailable() {
+	return cantRun && !active;
+}
+
 function orbState() {
 	if (pendingCommand === "start") return "starting";
 	if (pendingCommand === "stop") return "stopping";
@@ -252,8 +257,8 @@ function updateControls() {
 	// Can't run on this page: the orb is dim and its presses ignored, but it
 	// stays focusable so keyboard and screen-reader users keep their place
 	// (its pill, via aria-describedby, says why).
-	orb.setAttribute("aria-disabled", String(busy || cantRun));
-	orb.toggleAttribute("data-unavailable", cantRun);
+	orb.setAttribute("aria-disabled", String(busy || unavailable()));
+	orb.toggleAttribute("data-unavailable", unavailable());
 	updateOrbDrawing();
 
 	resetButton.disabled = !active;
@@ -515,7 +520,7 @@ let keyboardFocus = false;
 
 function updateOrbHover() {
 	// An unavailable orb (can't run on this page) doesn't respond to hover.
-	orbDrawing.setHover(!cantRun && (pointerOver || keyboardFocus));
+	orbDrawing.setHover(!unavailable() && (pointerOver || keyboardFocus));
 }
 
 orb.addEventListener("pointerenter", () => {
@@ -536,7 +541,7 @@ orb.addEventListener("blur", () => {
 });
 
 orb.addEventListener("click", () => {
-	if (busy || cantRun) return;
+	if (busy || unavailable()) return;
 
 	void runCommand(active ? "stop" : "start");
 });

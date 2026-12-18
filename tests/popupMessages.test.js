@@ -346,3 +346,27 @@ describe("popup commands that overlap or fail", () => {
 		expect($("#orb").dataset.state).toBe("off");
 	});
 });
+
+// A tab keeps its session when it moves to a page AudioMod can't run on.
+describe("popup on a Chrome page while the tab is still on", () => {
+	it("can still stop", async () => {
+		await openPopup([{ id: TAB_ID, url: "chrome://newtab/" }]);
+		await waitFor(() => expect($("#orb").dataset.state).toBe("on"));
+
+		expect($("#orb").getAttribute("aria-disabled")).toBe("false");
+		expect($("#orb").hasAttribute("data-unavailable")).toBe(false);
+		fireEvent.click($("#orb"));
+
+		await waitFor(() => {
+			expect(request).toHaveBeenCalledWith(expect.objectContaining({ type: "stop" }));
+		});
+	});
+
+	it("can't start again once off", async () => {
+		state = { ...state, active: false };
+		await openPopup([{ id: TAB_ID, url: "chrome://newtab/" }]);
+		await waitFor(() => expect(orbMessage()).toBe("AudioMod can't run on this page"));
+
+		expect($("#orb").getAttribute("aria-disabled")).toBe("true");
+	});
+});
