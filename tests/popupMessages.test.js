@@ -349,10 +349,13 @@ describe("popup commands that overlap or fail", () => {
 
 // A tab keeps its session when it moves to a page AudioMod can't run on.
 describe("popup on a Chrome page while the tab is still on", () => {
-	it("can still stop", async () => {
+	it("says it can't run there, hides the controls and can still stop", async () => {
 		await openPopup([{ id: TAB_ID, url: "chrome://newtab/" }]);
 		await waitFor(() => expect($("#orb").dataset.state).toBe("on"));
 
+		expect(orbMessage()).toBe("AudioMod can't run on this page");
+		expect($("#popup").dataset.ui).toBe("off");
+		expect($("#controls").hasAttribute("inert")).toBe(true);
 		expect($("#orb").getAttribute("aria-disabled")).toBe("false");
 		expect($("#orb").hasAttribute("data-unavailable")).toBe(false);
 		fireEvent.click($("#orb"));
@@ -360,6 +363,15 @@ describe("popup on a Chrome page while the tab is still on", () => {
 		await waitFor(() => {
 			expect(request).toHaveBeenCalledWith(expect.objectContaining({ type: "stop" }));
 		});
+	});
+
+	// The address isn't always readable there; the background can still tell.
+	it("says the same when only the background can tell", async () => {
+		state = { ...state, speedAvailable: false, speedReason: "restricted" };
+		await openPopup([{ id: TAB_ID }]);
+
+		await waitFor(() => expect(orbMessage()).toBe("AudioMod can't run on this page"));
+		expect($("#popup").dataset.ui).toBe("off");
 	});
 
 	it("can't start again once off", async () => {

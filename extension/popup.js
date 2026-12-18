@@ -228,8 +228,11 @@ function orbState() {
 }
 
 // The controls show while starting or on, and go away as soon as Stop is
-// pressed, together with the orb's dust.
+// pressed, together with the orb's dust. On a page AudioMod can't run on there
+// is nothing to control, even while the tab is still on.
 function controlsShown() {
+	if (cantRun) return false;
+
 	const state = orbState();
 	return state === "starting" || state === "on";
 }
@@ -344,6 +347,8 @@ function render(state) {
 	speedAvailable = state.speedAvailable;
 	playerCount = state.playerCount ?? 0;
 	speedCondition = active ? speedConditionMessage(state.speedReason) : "";
+	// A Chrome page, told by the background when the address isn't readable.
+	if (active && state.speedReason === "restricted") cantRun = true;
 
 	// A tab whose speed can't change keeps the orb at a calm 1× tempo.
 	orbSpeed = speedAvailable ? state.speed : 1;

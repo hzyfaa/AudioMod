@@ -275,6 +275,23 @@ describe("background with per-tab sessions", () => {
 		});
 	});
 
+	it("says when a tab has moved to a page Chrome keeps extensions out of", async () => {
+		await popup("start", 1);
+
+		const original = chrome.scripting.executeScript.getMockImplementation();
+		chrome.scripting.executeScript.mockImplementation(async (details) => {
+			if (details.args?.[1] === "read") {
+				throw new Error("Cannot access a chrome:// URL");
+			}
+			return original(details);
+		});
+
+		expect(await popup("status", 1)).toMatchObject({
+			active: true,
+			speedReason: "restricted",
+		});
+	});
+
 	it("stopping B restores only B's players and keeps A and the host", async () => {
 		await popup("start", 1);
 		await popup("start", 2);
