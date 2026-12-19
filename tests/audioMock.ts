@@ -69,3 +69,32 @@ export class MockAudioContext {
     MockAudioContext.instances.push(this);
   }
 }
+
+// jsdom has no file URLs or media playback. Keep these mocks installed until
+// React unmounts the player, which also calls pause() and load().
+export function mockMediaPlayback() {
+  let count = 0;
+  vi.stubGlobal(
+    "URL",
+    class extends URL {
+      static createObjectURL = vi.fn(() => `blob:test-${++count}`);
+      static revokeObjectURL = vi.fn();
+    },
+  );
+  vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(
+    async function (this: HTMLMediaElement) {
+      Object.defineProperty(this, "paused", {
+        configurable: true,
+        value: false,
+      });
+      this.dispatchEvent(new Event("play"));
+    },
+  );
+  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(function (
+    this: HTMLMediaElement,
+  ) {
+    Object.defineProperty(this, "paused", { configurable: true, value: true });
+    this.dispatchEvent(new Event("pause"));
+  });
+}

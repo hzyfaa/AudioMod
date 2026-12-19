@@ -33,7 +33,7 @@ beforeEach(async () => {
 		playerCount: 2,
 		speedAvailable: true,
 		speed: 1.25,
-		speedMessage: "Speed applies to every player on this tab.",
+		speedReason: null,
 		tabId: TAB_ID,
 	};
 
@@ -74,6 +74,7 @@ beforeEach(async () => {
 
 afterEach(() => {
 	document.body.innerHTML = "";
+	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 });
 
@@ -118,6 +119,7 @@ describe("popup playback controls", () => {
 
 	it("refreshes the displayed speed after a rejected command", async () => {
 		const slider = document.querySelector("#speed");
+		const warn = vi.spyOn(console, "warn").mockImplementationOnce(() => {});
 
 		request.mockRejectedValueOnce(new Error("Player was replaced"));
 
@@ -136,6 +138,7 @@ describe("popup playback controls", () => {
 			);
 		});
 
+		expect(warn).toHaveBeenCalledWith("AudioMod:", "Player was replaced");
 		expect(slider.value).toBe("1.25");
 	});
 
@@ -185,7 +188,7 @@ describe("popup playback controls", () => {
 			reverb: 60,
 			eq: [3, 3, 3, 3, 3, 3],
 			speed: 0.75,
-			speedMessage: "Other tab's speed note",
+			speedReason: "live",
 		};
 
 		const onMessage = chrome.runtime.onMessage.addListener.mock.calls[0][0];
@@ -492,6 +495,7 @@ describe("popup orb-first layout", () => {
 
 	it("goes back to only the orb if Start fails", async () => {
 		await showInactiveTab();
+		const warn = vi.spyOn(console, "warn").mockImplementationOnce(() => {});
 		request.mockRejectedValueOnce(new Error("Error starting tab capture"));
 
 		fireEvent.click(document.querySelector("#orb"));
@@ -503,6 +507,7 @@ describe("popup orb-first layout", () => {
 			);
 		});
 
+		expect(warn).toHaveBeenCalledWith("AudioMod:", "Error starting tab capture");
 		expect(popup().dataset.ui).toBe("off");
 		expect(controls().hasAttribute("inert")).toBe(true);
 	});
@@ -568,6 +573,22 @@ describe("popup sliders", () => {
 			expect(speed.value).toBe("0.7");
 		});
 		expect(document.activeElement).toBe(speed);
+	});
+
+	it("keeps newer effect edits when a speed response arrives", async () => {
+		const finish = deferredResponse();
+		fireEvent.input(slider("speed"), { target: { value: "0.9" } });
+		fireEvent.input(slider("volume"), { target: { value: "150" } });
+		fireEvent.input(slider("reverb"), { target: { value: "40" } });
+		fireEvent.input(slider("eq-0"), { target: { value: "3" } });
+
+		finish({ ...state, speed: 0.9, playerCount: 0 });
+		await waitFor(() => {
+			expect(document.querySelector("#status").textContent).toContain("No player yet");
+		});
+		expect(slider("volume").value).toBe("150");
+		expect(slider("reverb").value).toBe("40");
+		expect(slider("eq-0").value).toBe("3");
 	});
 
 	it("moves focus to the orb when the controls go away with focus inside them", async () => {

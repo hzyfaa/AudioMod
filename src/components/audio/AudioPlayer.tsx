@@ -7,7 +7,6 @@ import { SpeedSlider } from "@/components/controls/SpeedSlider";
 import { ProgressBar } from "@/components/controls/ProgressBar";
 import { ReverbSlider } from "@/components/controls/ReverbSlider";
 import { Info, Play, Pause } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { VolumeSlider } from "@/components/controls/VolumeSlider";
 import { Equalizer } from "@/components/controls/eq/Equalizer";
 
@@ -118,10 +117,11 @@ export function AudioPlayer() {
   // wider than the window.
   return (
     <div
-      className={cn(
-        "grid gap-10",
-        audioFile && "md:grid-cols-2 md:items-center md:gap-12",
-      )}
+      className={
+        audioFile
+          ? "grid gap-10 md:grid-cols-2 md:items-center md:gap-12"
+          : "grid gap-10"
+      }
     >
       <section
         aria-label="Player"
@@ -130,8 +130,6 @@ export function AudioPlayer() {
         <audio preload="metadata" ref={audioRef} />
         {audioFile ? (
           <>
-            {/* The orb belongs to a loaded file: the first page is just the
-                button (user, 2026-12-16). */}
             <OrbPicture playing={isPlaying} speed={speed} reverb={reverb} />
             <div className="flex w-full flex-col items-center gap-1">
               {/* Song title: long names wrap, even mid-word, instead of

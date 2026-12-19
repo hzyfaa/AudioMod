@@ -15,17 +15,12 @@ export function emptyAudioState() {
 	};
 }
 
-// speedReason says why speed can't change while a tab is on: "live" (every
-// player is a live stream) or "page" (the page's players can't be read).
-export function emptyMediaState(
-	message = "Start AudioMod to change this tab's playback speed.",
-	speedReason = null,
-) {
+// The popup maps the reason to a message, including restricted Chrome pages.
+export function emptyMediaState(speedReason = null) {
 	return {
 		playerCount: 0,
 		speed: 1,
 		speedAvailable: false,
 		speedReason,
-		speedMessage: message,
 	};
 }

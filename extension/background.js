@@ -77,12 +77,13 @@ async function getAudioState(tabId) {
 }
 
 // Everything the popup shows for one tab: audio settings plus its speed.
-async function getState(tabId) {
+async function getState(tabId, media) {
 	const audio = await getAudioState(tabId);
 
-	let media = emptyMediaState();
-
-	if (audio.active) {
+	// A speed change or reset already returned the updated player state.
+	// Check capture again in case the stream ended during the page command.
+	if (!audio.active) return { ...audio, ...emptyMediaState() };
+	if (!media) {
 		try {
 			media = await runMediaCommand(tabId, audio.sessionId, "read");
 		} catch (error) {
@@ -90,7 +91,7 @@ async function getState(tabId) {
 				startFailureMessage(error.message) === MESSAGES.cantRun
 					? "restricted"
 					: "page";
-			media = emptyMediaState("Speed unavailable: " + error.message, reason);
+			media = emptyMediaState(reason);
 		}
 	}
 
@@ -246,6 +247,7 @@ async function startCapture(tabId) {
 async function handleCommand(message) {
 	const tabId = requireTabId(message);
 	let warning = "";
+	let media;
 
 	switch (message.type) {
 		case "start":
@@ -278,14 +280,14 @@ async function handleCommand(message) {
 			);
 
 		case "speed":
-			await commandTabSpeed(tabId, "set", { value: message.value });
+			media = await commandTabSpeed(tabId, "set", { value: message.value });
 			break;
 
 		case "reset":
 			await sendToSession("reset", { tabId }, "resetting effects");
 
 			try {
-				await commandTabSpeed(tabId, "reset");
+				media = await commandTabSpeed(tabId, "reset");
 			} catch (error) {
 				warning =
 					"Audio effects reset, but speed could not be reset: " + error.message;
@@ -308,7 +310,7 @@ async function handleCommand(message) {
 			throw new Error("Unknown AudioMod command.");
 	}
 
-	const state = await getState(tabId);
+	const state = await getState(tabId, media);
 	await showTabBadge(state.active, tabId);
 
 	return {

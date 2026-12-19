@@ -52,9 +52,7 @@ let playerCount = 0;
 // Counts states shown, so an animation can tell that a newer one arrived.
 let renderCount = 0;
 
-// Messages (piece 8; wording in messages.js). A condition message stays while
-// it is true; a message about a failed action stays until the next action on
-// the same part.
+// Conditions last while they apply. Action errors clear on the next attempt.
 let cantRun = false; // Chrome won't let AudioMod run on this page
 let speedCondition = ""; // why speed can't change on this tab, if it can't
 let speedProblem = ""; // the last speed action that didn't work
@@ -68,14 +66,14 @@ const STATUS = {
 	noPlayer: "No player yet; speed applies when one starts",
 	start: "Starting AudioMod on this tab",
 	stop: "Stopping AudioMod",
-	// Reset all changes no text on screen, so it is said here (critique F4).
+	// Reset all changes no text on screen, so announce it here.
 	// It stays until the next Start or Stop rather than going back on a
 	// timer: putting the old text back would be announced too.
 	reset: "Settings reset to defaults",
 };
 
 // Writes text only when it changes, so screen readers don't hear the same
-// status again on every speed step (F10).
+// status again on every speed step.
 function setText(element, text) {
 	if (element.textContent !== text) element.textContent = text;
 }
@@ -254,7 +252,7 @@ function updateControls() {
 	const orbName = active ? "Stop AudioMod on this tab" : "Start AudioMod on this tab";
 	orb.setAttribute("aria-label", orbName);
 	// The same words as a hover tooltip, so the orb says it is the Start/Stop
-	// button without any text on it (critique F5). Identical to the name, so
+	// button without any text on it. Identical to the name, so
 	// screen readers don't read it twice.
 	orb.title = orbName;
 	// Can't run on this page: the orb is dim and its presses ignored, but it
@@ -329,6 +327,20 @@ eqReset.addEventListener("click", () =>
 	),
 );
 
+function renderSpeed(state) {
+	speedAvailable = state.speedAvailable;
+	playerCount = state.playerCount ?? 0;
+	speedCondition = active ? speedConditionMessage(state.speedReason) : "";
+	// A Chrome page, told by the background when the address isn't readable.
+	if (active && state.speedReason === "restricted") cantRun = true;
+
+	// A tab whose speed can't change keeps the orb at a calm 1× tempo.
+	orbSpeed = speedAvailable ? state.speed : 1;
+
+	speedSlider.value = String(state.speed);
+	showSpeed();
+}
+
 function render(state) {
 	renderCount += 1;
 	// Only trust a state that is about this popup's own tab.
@@ -344,18 +356,8 @@ function render(state) {
 	reverbSlider.value = String(state.reverb);
 	showPercent(reverbSlider, reverbValue);
 
-	speedAvailable = state.speedAvailable;
-	playerCount = state.playerCount ?? 0;
-	speedCondition = active ? speedConditionMessage(state.speedReason) : "";
-	// A Chrome page, told by the background when the address isn't readable.
-	if (active && state.speedReason === "restricted") cantRun = true;
-
-	// A tab whose speed can't change keeps the orb at a calm 1× tempo.
-	orbSpeed = speedAvailable ? state.speed : 1;
 	orbReverb = state.reverb;
-
-	speedSlider.value = String(state.speed);
-	showSpeed();
+	renderSpeed(state);
 
 	bandControls.forEach(({ slider }, index) => {
 		slider.value = String(state.eq[index]);
@@ -469,9 +471,9 @@ async function runCommand(type, extra = {}) {
 		orbProblem = "";
 		resetDone = false;
 	}
-	if (type === "reset") speedProblem = "";
-	// A speed step still waiting its turn must not land after this command.
-	if (type !== "status") nextSpeed = null;
+	// A full refresh supersedes both the in-flight speed reply and queued steps.
+	speedProblem = "";
+	pendingSpeed = null;
 
 	updateControls();
 
@@ -589,45 +591,44 @@ resetButton.addEventListener("click", () => {
 	void runCommand("reset");
 });
 
-// Speed applies while dragging (F8). It is not a locking command: the other
-// sliders keep working and the focus stays. One speed request at a time; steps
-// made while one is applying are folded into the latest, sent next.
-let speedSending = false;
-let nextSpeed = null;
+// Send one speed request at a time while dragging. Each new step replaces
+// the queued value. Reset, Stop and session changes discard the whole queue.
+let pendingSpeed = null;
 
 async function sendSpeed(value) {
-	if (speedSending) {
-		nextSpeed = value;
+	if (pendingSpeed) {
+		pendingSpeed.next = value;
 		return;
 	}
 
-	speedSending = true;
+	const step = { next: null };
+	pendingSpeed = step;
+	let state;
 
 	try {
-		const state = await request("speed", { value });
-
-		// A newer step is waiting: show the page's state after that one.
-		if (nextSpeed === null) render(state);
+		state = await request("speed", { value });
 	} catch (error) {
-		nextSpeed = null;
 		logProblem(error);
-		speedProblem = speedFailureMessage(error?.message);
-
-		try {
-			render(await request("status"));
-		} catch {
-			// Keep the last known state if refreshing also fails.
-			updateControls();
-		}
-	} finally {
-		speedSending = false;
-
-		if (nextSpeed !== null) {
-			const value = nextSpeed;
-			nextSpeed = null;
-			void sendSpeed(value);
+		if (pendingSpeed === step && step.next === null) {
+			speedProblem = speedFailureMessage(error?.message);
+			try {
+				state = await request("status");
+			} catch {
+				// Keep the last known state if refreshing also fails.
+			}
 		}
 	}
+
+	if (pendingSpeed !== step) return;
+	pendingSpeed = null;
+	if (step.next !== null) return sendSpeed(step.next);
+
+	// Other effects may have changed since the speed request was sent.
+	if (state) {
+		if (!state.active || state.tabId !== tabId) return render(state);
+		renderSpeed(state);
+	}
+	updateControls();
 }
 
 speedSlider.addEventListener("input", () => {

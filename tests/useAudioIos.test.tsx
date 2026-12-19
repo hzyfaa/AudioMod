@@ -1,6 +1,7 @@
-import { act, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAudio } from "../src/hooks/useAudio";
+import { mockMediaPlayback } from "./audioMock";
 
 // Changing songs when the new one has to be decoded first, which takes time.
 
@@ -44,22 +45,14 @@ const decoded = (index: number, duration: number) =>
 
 beforeEach(() => {
   decodes.length = 0;
-  let count = 0;
-  Object.defineProperty(URL, "createObjectURL", {
-    configurable: true,
-    value: vi.fn(() => `blob:test-${++count}`),
-  });
-  Object.defineProperty(URL, "revokeObjectURL", {
-    configurable: true,
-    value: vi.fn(),
-  });
-  vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
-  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+  mockMediaPlayback();
   render(<Player />);
 });
 
 afterEach(() => {
+  cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("a song that is decoded first", () => {

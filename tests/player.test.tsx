@@ -1,12 +1,6 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MockAudioContext } from "./audioMock";
-
-// The website's first page, file row and transport (DESIGN_PLAN.md "Step 10
-// pieces", piece 5; user, 2026-12-16): the first page is one button, "Choose
-// audio file" (nothing is uploaded: the file plays locally); once a file is
-// in, its name with a "Change file" button, and one Playback row with the
-// play/pause button beside the scrubber. No drag and drop for now.
+import { MockAudioContext, mockMediaPlayback } from "./audioMock";
 
 // The orb's drawing needs a real canvas; tests/orb*.test.* cover it.
 vi.mock("../extension/orb.js", () => ({
@@ -52,28 +46,11 @@ beforeEach(() => {
 	song.liveSpeed = true;
 	MockAudioContext.instances = [];
 	vi.stubGlobal("AudioContext", MockAudioContext);
-	let count = 0;
-	Object.defineProperty(URL, "createObjectURL", {
-		configurable: true,
-		value: vi.fn(() => `blob:test-${++count}`),
-	});
-	Object.defineProperty(URL, "revokeObjectURL", {
-		configurable: true,
-		value: vi.fn(),
-	});
-	vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
-	vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(
-		async function (this: HTMLMediaElement) {
-			Object.defineProperty(this, "paused", {
-				configurable: true,
-				value: false,
-			});
-			this.dispatchEvent(new Event("play"));
-		},
-	);
+	mockMediaPlayback();
 });
 
 afterEach(() => {
+	cleanup();
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 });

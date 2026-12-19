@@ -1,9 +1,5 @@
-// The popup's plain messages (DESIGN.md "Message pill"; wording approved by
-// the user on 2026-12-15, recorded in docs/DESIGN_PLAN.md; three reworded on
-// trial from the piece 10 critique, F9, F10 and F13, to say what to do next). Each is one line
-// of at most 36 characters, shown only when something needs the user.
-// Chrome's own error text is mapped to one of these; popup.js sends the
-// original to the console for debugging.
+// Keep each popup message on one line (36 characters at most).
+// popup.js logs the original browser error for debugging.
 
 export const MESSAGES = {
 	cantRun: "AudioMod can't run on this page",
@@ -29,9 +25,8 @@ const CANT_RUN = [
 	/cannot (?:be )?script/i,
 ];
 
-// The same pages, known from the tab's address before any press (critique
-// F7; activeTab lets the popup read it). An unknown or missing address is not
-// a guess: a Start then finds out from Chrome's error, as above.
+// activeTab may give the popup an address before Start. If the address
+// is missing, let Chrome decide when the user tries to capture the tab.
 const CANT_RUN_ADDRESS = [
 	/^(?:chrome|chrome-extension|edge|devtools|view-source|about):/i,
 	/^https:\/\/chromewebstore\.google\.com\//i,

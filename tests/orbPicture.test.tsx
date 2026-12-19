@@ -1,11 +1,8 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MockAudioContext } from "./audioMock";
+import { MockAudioContext, mockMediaPlayback } from "./audioMock";
 
-// The website's orb is a picture, not a button (user, 2026-12-15): condensed
-// with no file or while paused, open while playing; its tempo follows the
-// speed and its spread the reverb, never the music. The drawing itself is
-// extension/orb.js (tests/orb.test.js); here it is replaced by a recorder.
+// Track how the player drives the orb. The canvas is tested in orb.test.js.
 
 const orb = { update: vi.fn(), destroy: vi.fn() };
 const createOrb = vi.fn<
@@ -83,33 +80,16 @@ describe("orb in the player", () => {
 	beforeEach(() => {
 		MockAudioContext.instances = [];
 		vi.stubGlobal("AudioContext", MockAudioContext);
-		Object.defineProperty(URL, "createObjectURL", {
-			configurable: true,
-			value: vi.fn(() => "blob:test"),
-		});
-		Object.defineProperty(URL, "revokeObjectURL", {
-			configurable: true,
-			value: vi.fn(),
-		});
-		vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
-		vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(
-			async function (this: HTMLMediaElement) {
-				Object.defineProperty(this, "paused", {
-					configurable: true,
-					value: false,
-				});
-				this.dispatchEvent(new Event("play"));
-			},
-		);
+		mockMediaPlayback();
 	});
 
 	afterEach(() => {
+		cleanup();
 		vi.restoreAllMocks();
 		vi.unstubAllGlobals();
 	});
 
 	it("has no orb before a file; condensed once a file is in, open on Play, following Speed and Reverb", async () => {
-		// The first page is just the upload (user, 2026-12-16).
 		const { container } = render(<AudioPlayer />);
 		expect(container.querySelector("canvas")).toBeNull();
 		expect(createOrb).not.toHaveBeenCalled();

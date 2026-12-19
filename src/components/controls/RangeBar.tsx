@@ -1,5 +1,4 @@
 import { useEffect, useRef, type CSSProperties, type PointerEvent } from "react";
-import { cn } from "@/lib/utils";
 
 interface RangeBarProps {
   id?: string;
@@ -130,7 +129,7 @@ export function RangeBar({
 
   return (
     <div
-      className={cn("bar", slim && "slim")}
+      className={slim ? "bar slim" : "bar"}
       data-mark={mark === undefined ? undefined : ""}
       style={mark === undefined ? undefined : ({ "--mark": mark } as CSSProperties)}
     >

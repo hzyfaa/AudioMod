@@ -11,7 +11,14 @@ node_modules
 dist
 dist-ssr
 release
+coverage
+.env
+.env.*
+!.env.example
 *.local
+
+# Local publishing notes. Store artwork in docs/store/ stays tracked.
+/docs/RELEASE.md
 
 # Editor directories and files
 .vscode/*

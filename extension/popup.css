@@ -425,8 +425,7 @@ input {
 	width: 100%;
 	height: 24px;
 	margin: 0;
-	/* Only the keyboard focus ring shows this: rounded like every other ring
-	   (critique F12). The bar itself is drawn by the track below. */
+	/* Round the keyboard focus ring. The track below draws the bar. */
 	border-radius: var(--radius-focus);
 	background: transparent;
 	cursor: pointer;

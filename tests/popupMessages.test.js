@@ -2,7 +2,7 @@ import html from "../extension/popup.html?raw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, waitFor } from "@testing-library/react";
 
-// The popup's messages (piece 8): a visually hidden status line for screen
+// The popup's messages include a visually hidden status line for screen
 // readers, and one short pill over the part a problem is about (the speed row
 // while on, under the orb while off). Mock checks with a stand-in chrome API
 // and a stand-in orb drawing.
@@ -52,7 +52,6 @@ beforeEach(async () => {
 		speedAvailable: true,
 		speedReason: null,
 		speed: 1,
-		speedMessage: "Speed applies to every player on this tab.",
 		warning: "",
 	};
 
@@ -194,7 +193,7 @@ describe("popup message pill under the orb", () => {
 		});
 	}
 
-	it("knows from the tab's address that AudioMod can't run, before any press (F7)", async () => {
+	it("knows from the tab's address that AudioMod can't run, before any press", async () => {
 		state = { ...state, active: false };
 		await openPopup([{ id: TAB_ID, url: "chrome://extensions/" }]);
 
@@ -288,6 +287,31 @@ describe("popup message pill under the orb", () => {
 
 describe("popup commands that overlap or fail", () => {
 	const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+	it("ignores a speed response from a session that has ended", async () => {
+		const previous = { ...state, speed: 0.75 };
+		let finish;
+		request.mockImplementationOnce(
+			() => new Promise((resolve) => { finish = resolve; }),
+		);
+		fireEvent.input($("#speed"), { target: { value: "0.75" } });
+
+		await refresh({ active: false });
+		finish(previous);
+		await settle();
+		expect($("#orb").dataset.state).toBe("off");
+		expect($("#speed").value).toBe("1");
+	});
+
+	it("still applies the latest speed if an earlier step fails", async () => {
+		request.mockRejectedValueOnce(new Error("Player was replaced"));
+		fireEvent.input($("#speed"), { target: { value: "0.9" } });
+		fireEvent.input($("#speed"), { target: { value: "0.75" } });
+
+		await settle();
+		expect(state.speed).toBe(0.75);
+		expect(speedMessage()).toBe("");
+	});
 
 	it("says when Stop didn't work", async () => {
 		request.mockRejectedValueOnce(new Error("Something broke"));

@@ -5,7 +5,6 @@
 // this tab's settings, never the music: speed sets the tempo of the shape
 // change, and reverb spreads the dust out with fainter echo layers.
 //
-// Ported from the approved prototype (docs/redesign/prototype/Motion4.dc.html).
 // The parts are separate so they can be tested without a real canvas:
 // createDots (the dust), createMotion/stepMotion (the springs and timing),
 // drawOrb (one picture), and createOrb (the animation loop).
