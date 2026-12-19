@@ -1,31 +1,23 @@
-import { Slider } from "@/components/ui/slider";
-import { useState } from "react";
+import { EffectSlider } from "@/components/controls/EffectSlider";
 
 interface ReverbSliderProps {
+  value: number;
   onChange: (value: number) => void;
 }
 
-export function ReverbSlider({ onChange }: ReverbSliderProps) {
-  const [reverbValue, setReverbValue] = useState([0]);
-
-  const handleChange = (v: number[]) => {
-    setReverbValue(v);
-    onChange(v[0]);
-  };
-
+export function ReverbSlider({ value, onChange }: ReverbSliderProps) {
   return (
-    <div className="flex flex-col items-center space-y-2 w-full max-w-md">
-      <label className="text-sm font-medium">
-        Reverb: {reverbValue[0].toFixed(0)}%
-      </label>
-      <Slider
-        aria-label="Reverb"
-        min={0}
-        max={100}
-        step={5}
-        value={reverbValue}
-        onValueChange={handleChange}
-      />
-    </div>
+    <EffectSlider
+      label="Reverb"
+      min={0}
+      max={100}
+      step={5}
+      value={value}
+      display={`${value}%`}
+      valueText={`${value}%`}
+      defaultValue={0}
+      resetLabel="Reset reverb to 0%"
+      onValueChange={onChange}
+    />
   );
 }

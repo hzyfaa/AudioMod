@@ -1,6 +1,7 @@
 import { emptyAudioState, emptyMediaState } from "./emptyState.js";
 import { controlMedia } from "./mediaController.js";
 import { watchDetachedMedia } from "./pageMediaFinder.js";
+import { MESSAGES, startFailureMessage } from "./messages.js";
 
 // How long the first injection of the page helper waits for a playing site to
 // touch an off-page player, so the first speed command already includes it.
@@ -80,27 +81,22 @@ async function getState(tabId) {
 	const audio = await getAudioState(tabId);
 
 	let media = emptyMediaState();
-	let tabTitle = null;
 
 	if (audio.active) {
 		try {
-			const tab = await chrome.tabs.get(tabId);
-			tabTitle = tab.title || `Tab ${tabId}`;
-		} catch {
-			tabTitle = `Tab ${tabId}`;
-		}
-
-		try {
 			media = await runMediaCommand(tabId, audio.sessionId, "read");
 		} catch (error) {
-			media = emptyMediaState("Speed unavailable: " + error.message);
+			const reason =
+				startFailureMessage(error.message) === MESSAGES.cantRun
+					? "restricted"
+					: "page";
+			media = emptyMediaState("Speed unavailable: " + error.message, reason);
 		}
 	}
 
 	return {
 		...audio,
 		...media,
-		tabTitle,
 	};
 }
 

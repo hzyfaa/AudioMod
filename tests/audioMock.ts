@@ -22,6 +22,7 @@ export class MockAudioContext {
   sampleRate = 100;
   currentTime = 0;
   state = "running";
+  onstatechange: (() => void) | null = null;
 
   destination = mockNode();
   gains: ReturnType<typeof mockNode>[] = [];
@@ -54,6 +55,10 @@ export class MockAudioContext {
 
   resume = vi.fn(async () => {
     this.state = "running";
+  });
+
+  suspend = vi.fn(async () => {
+    this.state = "suspended";
   });
 
   close = vi.fn(async () => {

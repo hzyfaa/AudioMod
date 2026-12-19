@@ -13,15 +13,22 @@ describe("audio file validation", () => {
   it("reject non-audio/unknown or empty files", () => {
     expect(
       getAudioFileError(new File(["text"], "song.mp3", { type: "text/plain" })),
-    ).toMatch(/audio file/);
-    expect(getAudioFileError(new File(["text"], "unknown"))).toMatch(
-      /audio file/,
+    ).toBe("Not an audio file. Choose another");
+    expect(getAudioFileError(new File(["text"], "unknown"))).toBe(
+      "Not an audio file. Choose another",
     );
     expect(
       getAudioFileError(new File([], "song.mp3", { type: "audio/mpeg" })),
-    ).toMatch(/Empty/);
+    ).toBe("That file is empty. Choose another");
   });
-  it("test file size, 20 MB", () => {
+  // The website's messages follow the popup's style (DESIGN.md "Message
+  // pill"): what is wrong and what to do, short, nothing about uploading
+  // (the file stays on the device).
+  it("allows files up to 200 MB, enough for an hour-long mix", () => {
+    expect(MAX_AUDIO_BYTES).toBe(200 * 1024 * 1024);
+  });
+
+  it("test file size, 200 MB", () => {
     const file = new File(["audio"], "song.mp3", { type: "audio/mpeg" });
     Object.defineProperty(file, "size", {
       value: MAX_AUDIO_BYTES,
@@ -29,6 +36,8 @@ describe("audio file validation", () => {
     });
     expect(getAudioFileError(file)).toBeNull();
     Object.defineProperty(file, "size", { value: MAX_AUDIO_BYTES + 1 });
-    expect(getAudioFileError(file)).toMatch(/20 MB/);
+    expect(getAudioFileError(file)).toBe(
+      "File over 200 MB. Choose another",
+    );
   });
 });

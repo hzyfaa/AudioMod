@@ -187,6 +187,18 @@ afterEach(() => {
 });
 
 describe("background with per-tab sessions", () => {
+	// The privacy policy says the only thing read from a tab is its address.
+	it("does not read the tab's title", async () => {
+		await popup("start", 1);
+		chrome.tabs.get.mockClear();
+
+		const state = await popup("status", 1);
+
+		expect(state.active).toBe(true);
+		expect(state).not.toHaveProperty("tabTitle");
+		expect(chrome.tabs.get).not.toHaveBeenCalled();
+	});
+
 	it("starting B keeps A running with A's own settings", async () => {
 		await popup("start", 1);
 		await popup("reverb", 1, { value: 60 });
@@ -218,7 +230,6 @@ describe("background with per-tab sessions", () => {
 		expect(c.ok).toBe(true);
 		expect(c.active).toBe(false);
 		expect(c.tabId).toBe(null);
-		expect(c.tabTitle).toBe(null);
 		expect(c.volume).toBe(100);
 		expect(c.playerCount).toBe(0);
 		expect(c.speedAvailable).toBe(false);
@@ -233,7 +244,6 @@ describe("background with per-tab sessions", () => {
 			active: false,
 			tabId: null,
 			sessionId: null,
-			tabTitle: null,
 			volume: 100,
 			eq: [0, 0, 0, 0, 0, 0],
 			reverb: 0,
@@ -243,6 +253,43 @@ describe("background with per-tab sessions", () => {
 		});
 		expect(chrome.offscreen.createDocument).not.toHaveBeenCalled();
 		expect(scriptCalls).toEqual([]);
+	});
+
+	it("reports a tab whose players can't be read as speed unavailable on this page", async () => {
+		await popup("start", 1);
+
+		const original = chrome.scripting.executeScript.getMockImplementation();
+		chrome.scripting.executeScript.mockImplementation(async (details) => {
+			if (details.args?.[1] === "read") {
+				throw new Error("Cannot access contents of the page.");
+			}
+			return original(details);
+		});
+
+		const state = await popup("status", 1);
+
+		expect(state).toMatchObject({
+			active: true,
+			speedAvailable: false,
+			speedReason: "page",
+		});
+	});
+
+	it("says when a tab has moved to a page Chrome keeps extensions out of", async () => {
+		await popup("start", 1);
+
+		const original = chrome.scripting.executeScript.getMockImplementation();
+		chrome.scripting.executeScript.mockImplementation(async (details) => {
+			if (details.args?.[1] === "read") {
+				throw new Error("Cannot access a chrome:// URL");
+			}
+			return original(details);
+		});
+
+		expect(await popup("status", 1)).toMatchObject({
+			active: true,
+			speedReason: "restricted",
+		});
 	});
 
 	it("stopping B restores only B's players and keeps A and the host", async () => {

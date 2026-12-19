@@ -1,11 +1,21 @@
 {
 	"manifest_version": 3,
 	"name": "AudioMod",
-	"version": "0.1.0",
-	"description": "Apply audio effects to a browser tab.",
+	"version": "1.0.0",
+	"description": "Customize your music as it plays: slow it down or speed it up, add reverb, shape the equalizer and boost the volume.",
 	"minimum_chrome_version": "116",
 	"permissions": ["activeTab", "tabCapture", "offscreen", "scripting"],
+	"icons": {
+		"16": "icons/icon-16.png",
+		"32": "icons/icon-32.png",
+		"48": "icons/icon-48.png",
+		"128": "icons/icon-128.png"
+	},
 	"action": {
+		"default_icon": {
+			"16": "icons/icon-16.png",
+			"32": "icons/icon-32.png"
+		},
 		"default_title": "Open AudioMod",
 		"default_popup": "popup.html"
 	},

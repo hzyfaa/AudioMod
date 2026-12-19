@@ -3,72 +3,195 @@
 	<head>
 		<meta charset="UTF-8" />
 		<title>AudioMod</title>
+		<link rel="stylesheet" href="popup.css" />
 	</head>
 	<body>
-		<h1>AudioMod</h1>
+		<!-- data-ui is "off" (only the orb, centred) or "on" (the orb at the top,
+		     the controls under it). popup.js switches it; popup.css animates it. -->
+		<main id="popup" data-ui="off">
+			<!-- This tab's state for screen readers ("AudioMod is on for this
+			     tab"); visually hidden, because the orb shows it. -->
+			<p id="status" class="visually-hidden" role="status">Loading…</p>
 
-		<p id="status" role="status">Loading…</p>
+			<div class="orb-row">
+				<!-- The orb is the only Start/Stop button. It has no text or icon;
+				     its name says what a press will do, and data-state drives its
+				     look. -->
+				<button
+					id="orb"
+					type="button"
+					aria-label="Start AudioMod on this tab"
+					aria-disabled="true"
+					aria-describedby="orb-message"
+					data-state="off"
+				>
+					<!-- The dust is drawn here by orb.js; screen readers use the
+					     button's name instead. -->
+					<canvas
+						id="orb-canvas"
+						width="170"
+						height="170"
+						aria-hidden="true"
+					></canvas>
+				</button>
 
-		<button id="start" type="button" disabled>Start on this tab</button>
-		<button id="stop" type="button" disabled>Stop processing</button>
-		<button id="reset" type="button" disabled>Reset effects</button>
+				<!-- A problem while off ("AudioMod can't run on this page") shows
+				     here, under the orb, as one short pill. -->
+				<div id="orb-message" class="message-spot" role="status"></div>
+			</div>
 
-		<fieldset>
-			<legend>Playback speed</legend>
+			<button id="reset" class="text-button" type="button" disabled inert>Reset all</button>
 
-			<p>
-				<label for="speed">Speed</label>
-				<output id="speed-value" for="speed">1.00×</output>
-			</p>
+			<!-- Hidden while off: inert takes it out of Tab order and away from
+			     screen readers. -->
+			<div id="controls" class="controls" inert>
+				<section class="group" aria-label="Slowed and reverb">
+					<div class="slider speed">
+						<p class="slider-head">
+							<span class="label-start">
+								<label for="speed">Speed</label>
+								<button id="speed-reset" class="control-reset" type="button" hidden aria-label="Reset speed to 1.00">
+									<svg viewBox="0 0 16 14.5" aria-hidden="true"><path d="M8 3.5A5 5 0 1 1 3.67 6" /><path d="M10 1.6 8 3.5l2 1.9" /></svg>
+								</button>
+							</span>
+							<output id="speed-value" for="speed">1.00</output>
+						</p>
 
-			<input
-				id="speed"
-				type="range"
-				min="0.5"
-				max="2"
-				step="0.05"
-				value="1"
-				disabled
-				aria-describedby="speed-note"
-			/>
+						<!-- --mark: where the default mark sits, as a share of the bar (1.00 of 0.5–2). -->
+						<div class="bar" data-mark style="--mark: 0.3333">
+							<input
+								id="speed"
+								type="range"
+								min="0.5"
+								max="2"
+								step="0.05"
+								value="1"
+								disabled
+								aria-describedby="speed-message"
+							/>
+						</div>
 
-			<p id="speed-note" role="status"></p>
-		</fieldset>
+						<!-- A speed problem ("Speed is fixed on live streams") shows here
+						     as a pill over the blurred speed row. -->
+						<div id="speed-message" class="message-spot" role="status"></div>
+					</div>
 
-		<p>
-			<label for="volume">Volume</label>
-			<output id="volume-value" for="volume">100%</output>
-		</p>
+					<div class="slider">
+						<p class="slider-head">
+							<span class="label-start">
+								<label for="reverb">Reverb</label>
+								<button id="reverb-reset" class="control-reset" type="button" hidden aria-label="Reset reverb to 0%">
+									<svg viewBox="0 0 16 14.5" aria-hidden="true"><path d="M8 3.5A5 5 0 1 1 3.67 6" /><path d="M10 1.6 8 3.5l2 1.9" /></svg>
+								</button>
+							</span>
+							<output id="reverb-value" for="reverb">0%</output>
+						</p>
 
-		<input
-			id="volume"
-			type="range"
-			min="0"
-			max="200"
-			step="1"
-			value="100"
-			disabled
-		/>
+						<div class="bar">
+							<input
+								id="reverb"
+								type="range"
+								min="0"
+								max="100"
+								step="1"
+								value="0"
+								disabled
+							/>
+						</div>
+					</div>
+				</section>
 
-		<p>
-			<label for="reverb">Reverb strength</label>
-			<output id="reverb-value" for="reverb">0%</output>
-		</p>
+				<section class="group volume-row" aria-label="Volume">
+					<span class="label-start">
+						<label for="volume">Volume</label>
+						<button id="volume-reset" class="control-reset" type="button" hidden aria-label="Reset volume to 100%">
+							<svg viewBox="0 0 16 14.5" aria-hidden="true"><path d="M8 3.5A5 5 0 1 1 3.67 6" /><path d="M10 1.6 8 3.5l2 1.9" /></svg>
+						</button>
+					</span>
 
-		<input
-			id="reverb"
-			type="range"
-			min="0"
-			max="100"
-			step="1"
-			value="0"
-			disabled
-		/>
+					<!-- --mark: where the default mark sits, as a share of the bar (100% of 0–200%). -->
+					<div class="bar slim" data-mark style="--mark: 0.5">
+						<input
+							id="volume"
+							type="range"
+							min="0"
+							max="200"
+							step="1"
+							value="100"
+							disabled
+						/>
+					</div>
 
-		<fieldset id="equalizer" disabled>
-			<legend>Equalizer</legend>
-			<div id="eq-bands"></div>
-		</fieldset>
+					<output id="volume-value" for="volume">100%</output>
+				</section>
+
+				<!-- The EQ curve (DESIGN.md "Equalizer curve"). The drawing is for
+				     the eyes only; each point is a real range input laid over its
+				     column (#eq-bands, filled by popup.js), so the keyboard and
+				     screen readers use the sliders. -->
+				<fieldset id="equalizer" class="group" disabled>
+					<legend>Equalizer</legend>
+					<button id="eq-reset" class="control-reset" type="button" hidden aria-label="Reset equalizer to flat">
+						<svg viewBox="0 0 16 14.5" aria-hidden="true"><path d="M8 3.5A5 5 0 1 1 3.67 6" /><path d="M10 1.6 8 3.5l2 1.9" /></svg>
+					</button>
+					<span class="eq-range caption" aria-hidden="true">Hz · ±12 dB</span>
+
+					<div class="eq-area">
+						<svg
+							id="eq-curve"
+							viewBox="0 0 296 140"
+							width="296"
+							height="140"
+							aria-hidden="true"
+						>
+							<defs>
+								<!-- Strongest at ±12 dB, clear at the 0 dB line (y 70). -->
+								<linearGradient
+									id="eq-fill-gradient"
+									gradientUnits="userSpaceOnUse"
+									x1="0"
+									y1="12"
+									x2="0"
+									y2="128"
+								>
+									<stop offset="0" stop-opacity="0.55" />
+									<stop offset="0.5" stop-opacity="0" />
+									<stop offset="1" stop-opacity="0.55" />
+								</linearGradient>
+							</defs>
+							<g class="eq-band-lines">
+								<line x1="12" y1="6" x2="12" y2="134" />
+								<line x1="66.4" y1="6" x2="66.4" y2="134" />
+								<line x1="120.8" y1="6" x2="120.8" y2="134" />
+								<line x1="175.2" y1="6" x2="175.2" y2="134" />
+								<line x1="229.6" y1="6" x2="229.6" y2="134" />
+								<line x1="284" y1="6" x2="284" y2="134" />
+							</g>
+							<line class="eq-zero" x1="0" y1="70" x2="296" y2="70" />
+							<path id="eq-fill" fill="url(#eq-fill-gradient)" d="" />
+							<path id="eq-line" d="" />
+							<circle class="eq-point" cx="12" cy="70" r="5" />
+							<circle class="eq-point" cx="66.4" cy="70" r="5" />
+							<circle class="eq-point" cx="120.8" cy="70" r="5" />
+							<circle class="eq-point" cx="175.2" cy="70" r="5" />
+							<circle class="eq-point" cx="229.6" cy="70" r="5" />
+							<circle class="eq-point" cx="284" cy="70" r="5" />
+						</svg>
+
+						<div id="eq-bands"></div>
+					</div>
+
+					<div class="eq-scale caption" aria-hidden="true">
+						<span style="left: 12px">60</span>
+						<span style="left: 66.4px">150</span>
+						<span style="left: 120.8px">400</span>
+						<span style="left: 175.2px">1k</span>
+						<span style="left: 229.6px">2.4k</span>
+						<span style="left: 284px">15k</span>
+					</div>
+				</fieldset>
+			</div>
+		</main>
 
 		<script type="module" src="popup.js"></script>
 	</body>

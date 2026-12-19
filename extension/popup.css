@@ -1,0 +1,745 @@
+/*
+ * AudioMod popup styles. The values are the design tokens in the root
+ * DESIGN.md ("The Night Orb"); keep the two in step (tests/popupStyles.test.js
+ * checks the colours). Plain CSS: the extension has no build step.
+ */
+
+/* Inter ships inside the extension (SIL Open Font License, see
+   fonts/Inter-LICENSE.txt); nothing is loaded from the internet. One variable
+   font file covers weights 400 to 500, Latin only. */
+@font-face {
+	font-family: "Inter";
+	font-style: normal;
+	font-weight: 400 500;
+	font-display: swap;
+	src: url("fonts/InterVariable.woff2") format("woff2");
+}
+
+:root {
+	/* Colours (DESIGN.md "colors"). */
+	--night: #05050c;
+	--indigo-glow: #5846e6;
+	--teal-glow: #3fd6c2;
+	--pool-indigo: #6856ff;
+	--text-moon: #ecebf7;
+	--value-lavender: #dcdaf0;
+	--label-mist: #b4b2cf;
+	--caption-dusk: #9d9bb8;
+	--fill-deep: #4b3fd6;
+	--fill-bright: #7a6ff5;
+	--eq-line: #b9b2ff;
+	--eq-fill: #8b7cff;
+	--dust-violet: #6f63ff;
+	--dust-lilac: #c9a8ff;
+	--pill-ink: #0e0c20;
+	--mark-white: #ffffff;
+
+	/* Shades built from those colours (DESIGN.md "Neutral"). */
+	--track: rgb(255 255 255 / 0.16);
+	--default-mark: rgb(255 255 255 / 0.4);
+	--pill-background: rgb(14 12 32 / 0.82);
+	--pill-border: rgb(255 255 255 / 0.14);
+	--eq-band-line: rgb(255 255 255 / 0.06);
+	--eq-zero-line: rgb(255 255 255 / 0.18);
+
+	/* Type (DESIGN.md "typography"). */
+	--font: "Inter", system-ui, sans-serif;
+	--text-size: 13px;
+	--caption-size: 11px;
+
+	/* Corners (DESIGN.md "rounded"). */
+	--radius-bar: 7px;
+	--radius-bar-slim: 5px;
+	--radius-focus: 8px;
+	--radius-pill: 999px;
+	--radius-mark: 2px;
+
+	/* Spacing (DESIGN.md "spacing"). */
+	--space-popup: 20px;
+	--space-group: 10px;
+	--space-pool: 16px;
+	--space-row: 14px;
+	--space-label: 6px;
+	--space-inline: 12px;
+	--space-pill-gap: 8px;
+	--space-message: 22px;
+
+	/* The message pill's padding (DESIGN.md "components", message-pill). */
+	--pill-padding: 8px 14px;
+
+	/* Keyboard focus: a 2 px teal ring (DESIGN.md "Teal Is Rare"). */
+	--focus-ring: 2px solid var(--teal-glow);
+
+	color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	background: var(--night);
+}
+
+/* Chrome sizes a popup to its content, up to 800 × 600 px. A fixed size keeps
+   the popup from jumping when its content changes. */
+body {
+	width: 360px;
+	height: 600px;
+	margin: 0;
+	padding: var(--space-popup);
+	/* The layout fits in 600 px, so nothing scrolls at normal zoom. Scrolling
+	   stays allowed so that at a larger Chrome zoom nothing is cut off
+	   (WCAG 1.4.4). */
+	overflow-y: auto;
+	/* Indigo light from the top, faint teal from the bottom-right corner. */
+	background:
+		radial-gradient(
+			120% 60% at 50% -12%,
+			color-mix(in srgb, var(--indigo-glow) 55%, transparent) 0%,
+			transparent 60%
+		),
+		radial-gradient(
+			70% 40% at 100% 105%,
+			color-mix(in srgb, var(--teal-glow) 18%, transparent) 0%,
+			transparent 70%
+		),
+		var(--night);
+	color: var(--label-mist);
+	font-family: var(--font);
+	font-size: var(--text-size);
+	font-weight: 400;
+	line-height: 1.4;
+	-webkit-font-smoothing: antialiased;
+}
+
+/* Values use tabular figures, so changing numbers don't jump. */
+output {
+	color: var(--value-lavender);
+	font-variant-numeric: tabular-nums;
+}
+
+button,
+input {
+	font: inherit;
+}
+
+:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+}
+
+/* The orb: the only Start/Stop button (DESIGN.md "Orb"). A 120 px round
+   button with no text or icon; orb.js draws its dust on a 170 px canvas
+   centred on it (the dust can reach about 141 px across at full reverb).
+   The hover growth is drawn by orb.js, so the button itself never scales. */
+#orb {
+	position: relative;
+	display: block;
+	width: 120px;
+	height: 120px;
+	margin: 0 auto;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	cursor: pointer;
+}
+
+#orb-canvas {
+	position: absolute;
+	top: -25px;
+	left: -25px;
+	width: 170px;
+	height: 170px;
+	pointer-events: none;
+}
+
+#orb:focus-visible {
+	outline-offset: 4px;
+}
+
+/* Busy (a command is running): presses are ignored, focus stays. */
+#orb[aria-disabled="true"],
+#reset[aria-disabled="true"] {
+	cursor: progress;
+}
+
+/* Can't run on this page (DESIGN.md "Orb", unavailable): the dust at 35%
+   strength and no hover. The orb stays focusable but ignores presses
+   (aria-disabled); this comes after the busy rule so its cursor wins. */
+#orb[data-unavailable] {
+	cursor: default;
+}
+
+#orb[data-unavailable] #orb-canvas {
+	opacity: 0.35;
+}
+
+/* ---- Layout (DESIGN.md "Layout") ----
+   Top to bottom: the orb row (orb centred, Reset all at the top right), the
+   Slowed and reverb group, the Volume row and the Equalizer, 10 px apart. */
+
+#popup {
+	position: relative;
+}
+
+.orb-row {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+}
+
+.caption {
+	margin: 6px 0 0;
+	color: var(--caption-dusk);
+	font-size: var(--caption-size);
+	text-align: center;
+}
+
+/* Reset all: plain text, top right (DESIGN.md "Reset all button"). */
+.text-button {
+	position: absolute;
+	top: 0;
+	right: 0;
+	height: 36px;
+	padding: 0 4px;
+	border: 0;
+	border-radius: var(--radius-focus);
+	background: transparent;
+	color: var(--label-mist);
+	cursor: pointer;
+}
+
+.text-button:hover:not(:disabled) {
+	color: var(--mark-white);
+}
+
+.controls {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-group);
+	margin-top: var(--space-group);
+}
+
+/* Each group sits on an edgeless pool of indigo light (DESIGN.md "Light
+   pool"): an ellipse that fades to nothing inside the group's own box, so
+   there is never an edge, border or card (The No Box Rule). */
+.group {
+	margin: 0;
+	padding: var(--space-pool);
+	background: radial-gradient(
+		ellipse 62% 64% at 50% 50%,
+		color-mix(in srgb, var(--pool-indigo) 22%, transparent) 0%,
+		color-mix(in srgb, var(--pool-indigo) 8%, transparent) 45%,
+		transparent 78%
+	);
+}
+
+/* Speed and reverb: name and value on one line, the bar below. */
+.slider + .slider {
+	margin-top: var(--space-row);
+}
+
+.slider-head {
+	display: flex;
+	justify-content: space-between;
+	margin: 0 0 var(--space-label);
+}
+
+/* ---- Per-control reset (DESIGN.md "Per-control reset") ----
+   A small grey arrow right after a control's label, shown only while that
+   control is away from its default (popup.js sets hidden), so a fresh popup
+   shows none. Its base sits on the label's baseline: the button has no text,
+   so its baseline is its bottom edge, and the icon sits on that edge. */
+.label-start {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 4px;
+}
+
+.control-reset {
+	display: inline-flex;
+	align-items: flex-end;
+	justify-content: center;
+	width: 16px;
+	height: 16px;
+	/* Taller than the text above its baseline: without this the row would
+	   grow (and everything below shift) when the arrow appears. */
+	margin-top: -4px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-focus);
+	background: none;
+	color: var(--caption-dusk);
+	cursor: pointer;
+}
+
+/* Hidden by visibility, not display: the arrow keeps its place, and its
+   appearing never rebuilds the layout around it. A display:none toggle inside
+   the EQ fieldset made Chrome rebuild the EQ sliders' boxes, which ends a
+   drag (the point froze at ±1 dB and at each 0 crossing). A visibility:hidden
+   button can't be focused and isn't read by screen readers either. */
+.control-reset[hidden] {
+	visibility: hidden;
+}
+
+.control-reset:hover {
+	color: var(--value-lavender);
+}
+
+/* The viewBox ends where the drawing ends, so the icon's base is the
+   arrow's base. */
+.control-reset svg {
+	width: 10px;
+	height: auto;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.6;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+/* ---- Messages (DESIGN.md "Message pill") ----
+   The status line is for screen readers only: the orb shows the state. */
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+}
+
+/* A message spot is the live region; it has no size of its own, so an empty
+   one takes no space. The pill inside it is the only text that appears on
+   its own, and only for a problem. */
+.message-spot {
+	display: flex;
+	justify-content: center;
+}
+
+.pill {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-pill-gap);
+	padding: var(--pill-padding);
+	border: 1px solid var(--pill-border);
+	border-radius: var(--radius-pill);
+	background: var(--pill-background);
+	color: var(--text-moon);
+	font-size: var(--text-size);
+	line-height: 1.2;
+	/* Messages are one line (36 characters or fewer). If a fallback font or
+	   zoom makes one too wide, it wraps evenly inside the popup instead of
+	   running off the edge. */
+	max-width: 100%;
+	text-wrap: balance;
+}
+
+.pill-icon {
+	flex: none;
+	width: 14px;
+	height: 14px;
+	fill: none;
+	stroke: var(--eq-line);
+	stroke-width: 1.3;
+	stroke-linecap: round;
+}
+
+/* Under the orb (while off): a little below the dust. */
+#orb-message {
+	position: absolute;
+	top: calc(100% + var(--space-message));
+	right: 0;
+	left: 0;
+}
+
+/* Over the speed row: the row blurs and dims, the pill sits on top. */
+.slider.speed {
+	position: relative;
+}
+
+#speed-message {
+	position: absolute;
+	inset: 0;
+	align-items: center;
+	pointer-events: none;
+}
+
+.slider.speed[data-message]:not(:focus-within) > .slider-head,
+.slider.speed[data-message]:not(:focus-within) > .bar {
+	filter: blur(3px);
+	opacity: 0.55;
+}
+
+/* Volume: one line, name | bar | value. */
+.volume-row {
+	display: grid;
+	/* The label cell fits "Volume" and its reset arrow. */
+	grid-template-columns: 68px 1fr 38px;
+	gap: var(--space-inline);
+	align-items: center;
+	padding: 12px var(--space-pool);
+}
+
+.volume-row output {
+	text-align: right;
+}
+
+/* ---- Slim bar sliders (DESIGN.md "Sliders") ----
+   A real range input drawn as a slim bar: the fill is the value, with a 3 px
+   white end mark as the thumb. The input is 24 px tall, so it is easy to grab
+   (WCAG 2.5.8); the bar is drawn 14 px tall inside it (10 px for volume).
+   popup.js sets --p (the filled share, 0 to 1); --mark places the 1 px
+   default mark (1.00 on speed, 100% on volume). Chrome only, like the
+   extension: the bar is styled through its -webkit- parts. */
+
+.bar {
+	--bar-height: 14px;
+	--bar-radius: var(--radius-bar);
+	--thumb: 3px;
+
+	position: relative;
+}
+
+.bar.slim {
+	--bar-height: 10px;
+	--bar-radius: var(--radius-bar-slim);
+}
+
+.bar input[type="range"] {
+	/* The thumb's centre, where the fill ends. Worked out here, where popup.js
+	   sets --p (a custom property is resolved where it is declared). */
+	--fill-end: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--p, 0));
+
+	-webkit-appearance: none;
+	appearance: none;
+	display: block;
+	width: 100%;
+	height: 24px;
+	margin: 0;
+	/* Only the keyboard focus ring shows this: rounded like every other ring
+	   (critique F12). The bar itself is drawn by the track below. */
+	border-radius: var(--radius-focus);
+	background: transparent;
+	cursor: pointer;
+}
+
+.bar input[type="range"]::-webkit-slider-runnable-track {
+	height: var(--bar-height);
+	border-radius: var(--bar-radius);
+	background: linear-gradient(
+		90deg,
+		var(--fill-deep) 0%,
+		var(--fill-bright) var(--fill-end),
+		var(--track) var(--fill-end)
+	);
+}
+
+.bar input[type="range"]::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	width: var(--thumb);
+	height: var(--bar-height);
+	border-radius: var(--radius-mark);
+	background: var(--mark-white);
+}
+
+.bar input[type="range"]:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+/* The default mark: 1 px, reaching 3 px above and below the bar. */
+.bar[data-mark]::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--mark));
+	width: 1px;
+	height: calc(var(--bar-height) + 6px);
+	background: var(--default-mark);
+	transform: translate(-50%, -50%);
+	pointer-events: none;
+}
+
+/* ---- Equalizer curve (DESIGN.md "Equalizer curve") ----
+   A 296 × 140 px drawing (4 px wider than the group's content on each side,
+   as in the design) with a real range input over each point. */
+
+#equalizer {
+	position: relative;
+	min-width: 0;
+	border: 0;
+	padding: 14px var(--space-pool);
+}
+
+#equalizer legend {
+	float: left;
+	margin-bottom: 8px;
+	padding: 0;
+}
+
+.eq-range {
+	float: right;
+	margin: 1px 0 0;
+}
+
+/* The EQ's reset: right after the "Equalizer" title. Floats don't align by
+   baseline, so it is moved down to put its base on the title's baseline. */
+#eq-reset {
+	float: left;
+	margin: -2.5px 0 0 4px;
+}
+
+.eq-area {
+	position: relative;
+	clear: both;
+	width: 296px;
+	height: 140px;
+	margin: 0 -4px;
+}
+
+#eq-curve {
+	display: block;
+	overflow: visible;
+}
+
+.eq-band-lines line {
+	stroke: var(--eq-band-line);
+}
+
+.eq-zero {
+	stroke: var(--eq-zero-line);
+	stroke-dasharray: 3 4;
+}
+
+/* The fill's gradient colour (the opacities stay in popup.html). */
+#eq-fill-gradient stop {
+	stop-color: var(--eq-fill);
+}
+
+#eq-line {
+	fill: none;
+	stroke: var(--eq-line);
+	stroke-width: 2.5;
+}
+
+.eq-point {
+	fill: var(--mark-white);
+}
+
+/* The point sliders: each is a 140 × 44 px range input turned on its side
+   (its low end at the bottom) and centred on its column, so dragging up and
+   down moves the point and the arrow keys work. Its 24 px thumb travels from
+   y = 12 to y = 128, exactly where the drawn point goes for ±12 dB. Only the
+   thumb is ever visible: a soft halo while dragged, plus the teal ring for
+   keyboard focus. A rotation is used instead of a vertical range input,
+   which needs Chrome 124; the manifest allows Chrome 116. */
+#eq-bands {
+	position: absolute;
+	inset: 0;
+}
+
+.eq-slider {
+	-webkit-appearance: none;
+	appearance: none;
+	position: absolute;
+	top: 70px;
+	width: 140px;
+	height: 44px;
+	margin: 0;
+	background: transparent;
+	cursor: pointer;
+	transform: translate(-50%, -50%) rotate(-90deg);
+}
+
+.eq-slider::-webkit-slider-runnable-track {
+	height: 100%;
+	background: transparent;
+}
+
+.eq-slider::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	width: 24px;
+	height: 24px;
+	margin-top: 10px;
+	border-radius: 50%;
+	background: transparent;
+}
+
+.eq-slider:active::-webkit-slider-thumb,
+.eq-slider:focus-visible::-webkit-slider-thumb {
+	background: radial-gradient(
+		circle,
+		color-mix(in srgb, var(--eq-line) 40%, transparent) 0%,
+		transparent 70%
+	);
+}
+
+/* Keyboard focus: the teal ring goes round the point, not the whole column. */
+.eq-slider:focus-visible {
+	outline: none;
+}
+
+.eq-slider:focus-visible::-webkit-slider-thumb {
+	box-shadow: 0 0 0 2px var(--teal-glow);
+}
+
+.eq-slider:disabled {
+	cursor: default;
+}
+
+/* Disabled (for example while starting): the curve dims like the bars do. */
+#equalizer:disabled .eq-area,
+#equalizer:disabled .eq-scale {
+	opacity: 0.4;
+}
+
+/* The frequency scale under the curve, each label centred on its band. */
+.eq-scale {
+	position: relative;
+	width: 296px;
+	height: 14px;
+	margin: 6px -4px 0;
+	font-variant-numeric: tabular-nums;
+}
+
+.eq-scale span {
+	position: absolute;
+	top: 0;
+	transform: translateX(-50%);
+}
+
+/* ---- Off and on (DESIGN.md "Popup states" and "Motion") ----
+   Off: only the orb, moved down 220 px to the middle of the popup; the rest
+   keeps its place in the layout but is hidden (and inert, set by popup.js).
+   Start: the orb rises while the groups blur in, top to bottom. Stop: the
+   controls go first, then the orb sinks back. */
+
+.orb-row {
+	transition: transform 0.75s cubic-bezier(0.34, 1.2, 0.5, 1);
+}
+
+#popup[data-ui="off"] .orb-row {
+	transform: translateY(220px);
+	transition: transform 0.7s cubic-bezier(0.45, 0, 0.2, 1) 0.15s;
+}
+
+.text-button {
+	transition:
+		opacity 0.4s ease-out 0.35s,
+		color 0.15s;
+}
+
+#popup[data-ui="off"] .text-button {
+	visibility: hidden;
+	opacity: 0;
+	transition:
+		opacity 0.2s ease-in,
+		visibility 0s linear 0.2s;
+}
+
+.controls .group {
+	transition:
+		opacity 0.45s ease-out,
+		filter 0.45s ease-out,
+		transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.controls .group:nth-child(1) {
+	transition-delay: 0.22s;
+}
+
+.controls .group:nth-child(2) {
+	transition-delay: 0.3s;
+}
+
+.controls .group:nth-child(3) {
+	transition-delay: 0.38s;
+}
+
+#popup[data-ui="off"] .controls {
+	visibility: hidden;
+	/* The hidden groups drift 14 px down; clipping keeps that from making
+	   the off popup taller than 600 px (and scrollable). */
+	overflow: clip;
+	transition: visibility 0s linear 0.22s;
+}
+
+#popup[data-ui="off"] .controls .group {
+	opacity: 0;
+	filter: blur(6px);
+	transform: translateY(14px);
+	transition:
+		opacity 0.2s ease-in,
+		filter 0.2s ease-in,
+		transform 0.22s ease-in;
+	transition-delay: 0s;
+}
+
+/* Reduce motion (DESIGN.md "Motion"): no rise, blur, drift or spring.
+   The orb takes its place at once (orb.js also keeps the dust still), and
+   the groups and Reset all only fade, in 0.15 s. */
+@media (prefers-reduced-motion: reduce) {
+	.orb-row,
+	#popup[data-ui="off"] .orb-row {
+		transition: none;
+	}
+
+	.controls .group {
+		transition: opacity 0.15s linear;
+		transition-delay: 0s;
+	}
+
+	/* As specific as the per-group delay rules above, and later, so all
+	   three groups fade together. */
+	.controls .group:nth-child(n) {
+		transition-delay: 0s;
+	}
+
+	#popup[data-ui="off"] .controls .group {
+		filter: none;
+		transform: none;
+		transition: opacity 0.15s linear;
+	}
+
+	#popup[data-ui="off"] .controls {
+		transition: visibility 0s linear 0.15s;
+	}
+
+	.text-button {
+		transition:
+			opacity 0.15s linear,
+			color 0.15s;
+	}
+
+	#popup[data-ui="off"] .text-button {
+		transition:
+			opacity 0.15s linear,
+			visibility 0s linear 0.15s;
+	}
+}
+
+/* A large Chrome zoom makes the popup's visible height short (at 200% only
+   300 CSS px show), and 220 px down would leave the off-state orb mostly out
+   of view. There it is centred in the visible height instead: the orb's
+   centre sits 80 px from the top when on, so it moves down 50vh − 80 px.
+   At normal zoom (600 px tall) this rule doesn't apply. */
+@media (max-height: 500px) {
+	#popup[data-ui="off"] .orb-row {
+		transform: translateY(max(0px, calc(50vh - 80px)));
+	}
+}
+
+/* The first state the popup shows appears at once (popup.js sets this). */
+#popup.instant,
+#popup.instant * {
+	transition: none !important;
+}

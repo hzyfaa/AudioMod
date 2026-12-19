@@ -148,6 +148,24 @@ describe("general media controller", () => {
 		expect(normal.playbackRate).toBe(0.75);
 	});
 
+	it("reports speed as unavailable when every player is live", () => {
+		const live = createMedia("video");
+		Object.defineProperty(live, "duration", { value: Infinity });
+
+		expect(readState()).toMatchObject({
+			speedAvailable: false,
+			speedReason: "live",
+			playerCount: 0,
+		});
+	});
+
+	it("keeps speed available with no player yet, and with a changeable player", () => {
+		expect(readState()).toMatchObject({ speedAvailable: true, speedReason: null });
+
+		createMedia("audio");
+		expect(readState()).toMatchObject({ speedAvailable: true, speedReason: null });
+	});
+
 	it("leaves a site speed alone on Reset if AudioMod never changed it", () => {
 		const video = createMedia();
 

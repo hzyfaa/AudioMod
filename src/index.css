@@ -1,120 +1,691 @@
 @import "tailwindcss";
-@import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
+/*
+ * AudioMod website styles. The colours and type are the popup's design tokens
+ * from the root DESIGN.md ("The Night Orb"); the layout is the website's own.
+ * tests/websiteStyles.test.ts checks the colours against DESIGN.md.
+ */
 
-@theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
+/* Inter, the same variable font file the extension ships (SIL Open Font
+   License, extension/fonts/Inter-LICENSE.txt). Vite bundles it; nothing is
+   loaded from the internet. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url("../extension/fonts/InterVariable.woff2") format("woff2");
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.141 0.005 285.823);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.141 0.005 285.823);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.141 0.005 285.823);
-  --primary: oklch(0.21 0.006 285.885);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.967 0.001 286.375);
-  --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
-  --accent: oklch(0.967 0.001 286.375);
-  --accent-foreground: oklch(0.21 0.006 285.885);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.92 0.004 286.32);
-  --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.705 0.015 286.067);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.141 0.005 285.823);
-  --sidebar-primary: oklch(0.21 0.006 285.885);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.967 0.001 286.375);
-  --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
-  --sidebar-border: oklch(0.92 0.004 286.32);
-  --sidebar-ring: oklch(0.705 0.015 286.067);
+  /* Colours (DESIGN.md "colors"). */
+  --night: #05050c;
+  --indigo-glow: #5846e6;
+  --teal-glow: #3fd6c2;
+  --pool-indigo: #6856ff;
+  --text-moon: #ecebf7;
+  --value-lavender: #dcdaf0;
+  --label-mist: #b4b2cf;
+  --caption-dusk: #9d9bb8;
+  --fill-deep: #4b3fd6;
+  --fill-bright: #7a6ff5;
+  --eq-line: #b9b2ff;
+  --eq-fill: #8b7cff;
+  --dust-violet: #6f63ff;
+  --dust-lilac: #c9a8ff;
+  --pill-ink: #0e0c20;
+  --mark-white: #ffffff;
+
+  /* Shades built from those colours (DESIGN.md "Neutral"). */
+  --track: rgb(255 255 255 / 0.16);
+  --hairline: rgb(255 255 255 / 0.14);
+
+  color-scheme: dark;
 }
 
-.dark {
-  --background: oklch(0.141 0.005 285.823);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.21 0.006 285.885);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.21 0.006 285.885);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.92 0.004 286.32);
-  --primary-foreground: oklch(0.21 0.006 285.885);
-  --secondary: oklch(0.274 0.006 286.033);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.274 0.006 286.033);
-  --muted-foreground: oklch(0.705 0.015 286.067);
-  --accent: oklch(0.274 0.006 286.033);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.552 0.016 285.938);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.21 0.006 285.885);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.274 0.006 286.033);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.552 0.016 285.938);
+@theme inline {
+  --font-sans: "Inter", system-ui, sans-serif;
+
+  --color-night: var(--night);
+  --color-text-moon: var(--text-moon);
+  --color-value-lavender: var(--value-lavender);
+  --color-label-mist: var(--label-mist);
+  --color-caption-dusk: var(--caption-dusk);
+  --color-eq-line: var(--eq-line);
+  --color-pill-ink: var(--pill-ink);
+  --color-hairline: var(--hairline);
 }
 
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
+  html {
+    background: var(--night);
+    -webkit-text-size-adjust: 100%;
   }
+
+  /* No pull-to-refresh: a downward pull on a phone would reload the page and
+     drop the song. Scrolling is unaffected. */
+  html,
   body {
-    @apply bg-background text-foreground;
+    overscroll-behavior-y: none;
+  }
+
+  /* The first page is one button, so it doesn't scroll or bounce. Pinch zoom
+     stays. Once a file is in, the button is gone and the page scrolls. */
+  html:has(.choose-button),
+  html:has(.choose-button) body {
+    overflow: hidden;
+    touch-action: pinch-zoom;
+  }
+
+  body {
+    min-height: 100dvh;
+    /* No background here: html carries the night colour, and a body
+       background would paint over the light layer below. */
+    color: var(--label-mist);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* The popup's light, sized to the window and kept still while the page
+     scrolls: indigo from the top, faint teal from the bottom-right corner.
+     A fixed layer, because background-attachment: fixed is ignored on iOS. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(
+        120% 60% at 50% -12%,
+        color-mix(in srgb, var(--indigo-glow) 55%, transparent) 0%,
+        transparent 60%
+      ),
+      radial-gradient(
+        70% 40% at 100% 105%,
+        color-mix(in srgb, var(--teal-glow) 18%, transparent) 0%,
+        transparent 70%
+      );
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--indigo-glow) 60%, transparent);
+    color: var(--mark-white);
+  }
+
+  /* Keyboard focus: the popup's 2 px teal ring (DESIGN.md "Teal Is Rare"). */
+  :focus-visible {
+    outline: 2px solid var(--teal-glow);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* ---- Light pool (DESIGN.md "Light pool") ----
+     Each control group sits on an edgeless ellipse of indigo light that
+     fades to nothing inside the group's own box: no border, card or shadow
+     (The No Box Rule). */
+  .pool {
+    padding: 20px;
+    background: radial-gradient(
+      ellipse 62% 64% at 50% 50%,
+      color-mix(in srgb, var(--pool-indigo) 22%, transparent) 0%,
+      color-mix(in srgb, var(--pool-indigo) 8%, transparent) 45%,
+      transparent 78%
+    );
+  }
+
+  /* ---- Orb picture (DESIGN.md "Orb") ----
+     The popup's 170 px dust canvas, shown larger: about 1.1× on a 320 px
+     phone up to 1.8× on wide screens. OrbPicture draws it at this size. */
+  .orb-picture {
+    display: block;
+    width: clamp(180px, 56vw, 300px);
+    aspect-ratio: 1;
+    margin-block: -24px;
+    pointer-events: none;
+  }
+
+  /* ---- Buttons ----
+     The first page's one button: an indigo pill (white on Fill Deep, 6.4:1).
+     Never teal (The Teal Is Rare Rule). */
+  .choose-button {
+    min-height: 44px;
+    padding: 0 24px;
+    border-radius: 999px;
+    background: var(--fill-deep);
+    color: var(--mark-white);
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      background-color 0.2s ease-out,
+      transform 0.2s ease-out;
+  }
+
+  .choose-button:hover {
+    background: var(--indigo-glow);
+  }
+
+  /* A quiet text button, like the popup's Reset all: Label Mist, lighter on
+     hover, the focus ring rounded. */
+  .text-button {
+    min-height: 32px;
+    padding: 0 8px;
+    border-radius: 8px;
+    color: var(--label-mist);
+    font-size: 14px;
+    cursor: pointer;
+    transition: color 0.2s ease-out;
+  }
+
+  .text-button:hover {
+    color: var(--text-moon);
+  }
+
+  /* Play/pause: a 48 px indigo circle with a solid white icon. */
+  .play-button {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--fill-deep);
+    color: var(--mark-white);
+    cursor: pointer;
+    transition:
+      background-color 0.2s ease-out,
+      transform 0.2s ease-out;
+  }
+
+  .play-button:hover {
+    background: var(--indigo-glow);
+  }
+
+  .play-button:disabled {
+    background: var(--fill-deep);
+    opacity: 0.4;
+    cursor: default;
+    transform: none;
+  }
+
+  .play-button svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* The triangle's weight sits left of its box; nudge it to look centred. */
+  .play-button svg.lucide-play {
+    transform: translateX(1px);
+  }
+
+  .choose-button:active,
+  .play-button:active {
+    transform: scale(0.96);
+  }
+
+  @media (pointer: coarse) {
+    .text-button {
+      min-height: 44px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .choose-button,
+    .text-button,
+    .play-button {
+      transition-duration: 0.15s;
+    }
+
+    .choose-button:active,
+    .play-button:active {
+      transform: none;
+    }
+  }
+
+  /* ---- Playback row: play/pause beside the scrubber, times under the bar ---- */
+  .transport {
+    width: 100%;
+    max-width: 24rem;
+  }
+
+  .transport-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  /* The bar's centre lines up with the button's: 48 px button, 24 px bar
+     input (44 px on touch screens, pulled back to 24). */
+  .transport-bar {
+    flex: 1;
+    min-width: 0;
+    padding-top: 12px;
+  }
+
+  .transport-times {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--caption-dusk);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---- Effect slider: name and value on one line, the bar below ----
+     The popup's type character at the website's size: 15 px instead of
+     13 px, values in tabular figures so they don't jump. */
+  .slider + .slider {
+    margin-top: 18px;
+  }
+
+  .slider-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin: 0 0 8px;
+    font-size: 15px;
+    line-height: 1.3;
+  }
+
+  .slider-head label {
+    color: var(--label-mist);
+  }
+
+  .slider-head output {
+    color: var(--value-lavender);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---- Per-control reset (DESIGN.md "Per-control reset") ----
+     The popup's arrow: 10 px, in a 16 px button after the label, its base on
+     the label's baseline (the button has no text, so its baseline is its
+     bottom edge). */
+  .label-start {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+  }
+
+  .control-reset {
+    display: inline-flex;
+    align-items: flex-end;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    margin-top: -4px;
+    border-radius: 8px;
+    color: var(--caption-dusk);
+    cursor: pointer;
+  }
+
+  .control-reset:hover {
+    color: var(--value-lavender);
+  }
+
+  .control-reset svg {
+    width: 10px;
+    height: auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* The EQ's arrow, after the floated legend. Floats don't align by
+     baseline, so it is placed by hand. */
+  .eq .control-reset {
+    float: left;
+    margin: 0 0 0 4px;
+  }
+
+  /* ---- Slim bar (DESIGN.md "Sliders") ----
+     A real range input drawn as a bar: the fill is the value, with a 3 px
+     white end mark as the thumb. RangeBar sets --p (the filled share, 0 to
+     1); --mark places the 1 px default mark. The input is 24 px tall (44 px
+     on touch screens), the bar is drawn 14 px tall inside it (10 px slim). */
+  .bar {
+    --bar-height: 14px;
+    --bar-radius: 7px;
+    --thumb: 3px;
+
+    position: relative;
+  }
+
+  .bar.slim {
+    --bar-height: 10px;
+    --bar-radius: 5px;
+  }
+
+  .bar input[type="range"] {
+    /* The thumb's centre, where the fill ends. */
+    --fill-end: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--p, 0));
+
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 24px;
+    margin: 0;
+    border-radius: 8px;
+    background: transparent;
+    cursor: pointer;
+    /* Vertical swipes scroll the page; sideways ones move the bar. */
+    touch-action: pan-y;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .bar input[type="range"]::-webkit-slider-runnable-track {
+    height: var(--bar-height);
+    border-radius: var(--bar-radius);
+    background: linear-gradient(
+      90deg,
+      var(--fill-deep) 0%,
+      var(--fill-bright) var(--fill-end),
+      var(--track) var(--fill-end)
+    );
+  }
+
+  .bar input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: var(--thumb);
+    height: var(--bar-height);
+    border: 0;
+    border-radius: 2px;
+    background: var(--mark-white);
+  }
+
+  .bar input[type="range"]::-moz-range-track {
+    height: var(--bar-height);
+    border-radius: var(--bar-radius);
+    background: linear-gradient(
+      90deg,
+      var(--fill-deep) 0%,
+      var(--fill-bright) var(--fill-end),
+      var(--track) var(--fill-end)
+    );
+  }
+
+  .bar input[type="range"]::-moz-range-thumb {
+    width: var(--thumb);
+    height: var(--bar-height);
+    border: 0;
+    border-radius: 2px;
+    background: var(--mark-white);
+  }
+
+  .bar input[type="range"]:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  /* The default mark: 1 px, reaching 3 px above and below the bar. */
+  .bar[data-mark]::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--mark));
+    width: 1px;
+    height: calc(var(--bar-height) + 6px);
+    background: rgb(255 255 255 / 0.4);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  /* ---- Equalizer curve (DESIGN.md "Equalizer curve") ----
+     The popup's curve, stretched to the column's width and 140 px tall.
+     Equalizer.tsx explains the layers: drawing, points, band sliders (for
+     the keyboard and screen readers) and the pointer overlay on top. */
+  .eq {
+    min-width: 0;
+    margin: 0;
+    border: 0;
+  }
+
+  .eq legend {
+    float: left;
+    margin: 0 0 10px;
+    padding: 0;
+    font-size: 15px;
+    line-height: 1.3;
+    color: var(--label-mist);
+  }
+
+  .eq-note {
+    float: right;
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--caption-dusk);
+  }
+
+  .eq-area {
+    position: relative;
+    clear: both;
+    height: 140px;
+  }
+
+  .eq-curve {
+    display: block;
+    overflow: visible;
+  }
+
+  .eq-band-line {
+    stroke: rgb(255 255 255 / 0.06);
+  }
+
+  .eq-curve stop {
+    stop-color: var(--eq-fill);
+  }
+
+  .eq-line {
+    fill: none;
+    stroke: var(--eq-line);
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+  }
+
+  /* The dashed 0 dB line (3 px dashes, 4 px gaps), drawn in HTML so the
+     stretched drawing doesn't stretch the dashes. */
+  .eq-zero {
+    position: absolute;
+    top: 70px;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: repeating-linear-gradient(
+      90deg,
+      rgb(255 255 255 / 0.18) 0 3px,
+      transparent 3px 7px
+    );
+    pointer-events: none;
+  }
+
+  /* The six white points, 10 px across; a soft halo while dragged. */
+  .eq-point {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--mark-white);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  .eq-point[data-active]::before {
+    content: "";
+    position: absolute;
+    inset: -7px;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--eq-line) 40%, transparent) 0%,
+      transparent 70%
+    );
+  }
+
+  /* The band sliders: each a 140 × 44 px range input turned on its side
+     (low end at the bottom) and centred on its band, so the arrow keys move
+     it up and down. Its 24 px thumb travels from y 12 to y 128, exactly
+     where the drawn point goes for ±12 dB. Only the thumb shows, and only
+     for keyboard focus (a halo and the teal ring). The pointer goes to the
+     overlay, so this ignores it. */
+  .eq-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    position: absolute;
+    top: 70px;
+    width: 140px;
+    height: 44px;
+    margin: 0;
+    background: transparent;
+    transform: translate(-50%, -50%) rotate(-90deg);
+    pointer-events: none;
+  }
+
+  .eq-slider:focus-visible {
+    outline: none;
+  }
+
+  .eq-slider::-webkit-slider-runnable-track {
+    height: 100%;
+    background: transparent;
+  }
+
+  .eq-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 24px;
+    height: 24px;
+    margin-top: 10px;
+    border-radius: 50%;
+    background: transparent;
+  }
+
+  .eq-slider::-moz-range-track {
+    height: 100%;
+    background: transparent;
+  }
+
+  .eq-slider::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+  }
+
+  .eq-slider:focus-visible::-webkit-slider-thumb {
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--eq-line) 40%, transparent) 0%,
+      transparent 70%
+    );
+    box-shadow: 0 0 0 2px var(--teal-glow);
+  }
+
+  .eq-slider:focus-visible::-moz-range-thumb {
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--eq-line) 40%, transparent) 0%,
+      transparent 70%
+    );
+    box-shadow: 0 0 0 2px var(--teal-glow);
+  }
+
+  /* The pointer overlay: one 44 px column per band (a tap sets the band, a
+     vertical swipe scrolls the page) and a 44 px handle on each point that
+     takes a drag (touch-action: none). */
+  .eq-column {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 44px;
+    transform: translateX(-50%);
+    cursor: pointer;
+    touch-action: pan-y;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .eq-handle {
+    position: absolute;
+    left: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    transform: translateY(-50%);
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .eq-column:active .eq-handle {
+    cursor: grabbing;
+  }
+
+  /* The frequency scale under the curve, each label centred on its band. */
+  .eq-scale {
+    position: relative;
+    height: 16px;
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--caption-dusk);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .eq-scale span {
+    position: absolute;
+    top: 0;
+    transform: translateX(-50%);
+  }
+
+  /* Touch screens: a 44 px tall target, pulled back 10 px above and below
+     so the label and the times sit as close to the bar as with a mouse. */
+  @media (pointer: coarse) {
+    .bar input[type="range"] {
+      height: 44px;
+      margin: -10px 0;
+    }
+
+    /* The reset arrows are 44 px targets too, so their rows are 44 px tall
+       and end where the slider's (or the EQ's) own target begins. The arrow
+       and the label stay at the bottom, near what they belong to. */
+    .slider + .slider {
+      margin-top: 10px;
+    }
+
+    .slider-head {
+      min-height: 44px;
+      margin-bottom: 10px;
+      align-items: flex-end;
+    }
+
+    .label-start {
+      align-items: flex-end;
+      gap: 0;
+    }
+
+    .label-start label {
+      padding-bottom: 2px;
+    }
+
+    .control-reset,
+    .eq .control-reset {
+      width: 44px;
+      height: 44px;
+      margin: 0;
+      justify-content: flex-start;
+      padding: 0 0 7px 6px;
+    }
+
+    /* 10 px under the row: a point at +12 dB has a handle that reaches
+       10 px above the curve's area. */
+    .eq legend {
+      margin: 0 0 10px;
+      padding-top: 23px;
+    }
+
+    .eq-note {
+      margin-top: 25px;
+    }
   }
 }

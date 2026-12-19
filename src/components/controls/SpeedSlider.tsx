@@ -1,31 +1,31 @@
-import { Slider } from "@/components/ui/slider";
-import { useState } from "react";
+import { EffectSlider } from "@/components/controls/EffectSlider";
 
 interface SpeedSliderProps {
+  value: number;
   onChange: (value: number) => void;
+  onCommit?: (value: number) => void;
 }
 
-export function SpeedSlider({ onChange }: SpeedSliderProps) {
-  const [speed, setSpeed] = useState([1.0]);
+const MIN = 0.5;
+const MAX = 2;
+const DEFAULT = 1;
 
-  const handleChange = (v: number[]) => {
-    setSpeed(v);
-    onChange(v[0]);
-  };
-
+/** Speed as a bare number ("0.85", no "×"), like the popup. */
+export function SpeedSlider({ value, onChange, onCommit }: SpeedSliderProps) {
   return (
-    <div className="flex flex-col items-center space-y-2 w-full max-w-md">
-      <label className="text-sm font-medium">
-        Speed: {speed[0].toFixed(2)}x
-      </label>
-      <Slider
-        aria-label="Playback speed"
-        min={0.5}
-        max={2}
-        step={0.05}
-        value={speed}
-        onValueChange={handleChange}
-      />
-    </div>
+    <EffectSlider
+      label="Speed"
+      min={MIN}
+      max={MAX}
+      step={0.05}
+      value={value}
+      display={value.toFixed(2)}
+      valueText={`${value.toFixed(2)} times`}
+      mark={(DEFAULT - MIN) / (MAX - MIN)}
+      defaultValue={DEFAULT}
+      resetLabel="Reset speed to 1.00"
+      onValueChange={onChange}
+      onCommit={onCommit}
+    />
   );
 }
