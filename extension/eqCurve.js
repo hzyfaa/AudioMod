@@ -3,8 +3,7 @@
 //
 // The curve is a monotone cubic (Fritsch–Carlson): it passes through every
 // point and never overshoots a band's value between two points, so the
-// drawing never shows a boost or cut that isn't set. Ported from the approved
-// prototype (docs/redesign/prototype/Motion4.dc.html).
+// drawing never shows a boost or cut that isn't set.
 
 export const EQ_CURVE_WIDTH = 296;
 export const EQ_CURVE_HEIGHT = 140;
@@ -25,7 +24,7 @@ const fixed = (value) => value.toFixed(1);
 
 // SVG path data for gains (one per band, in dB): the line, the area between
 // it and the 0 dB line (fill: above for a boost, below for a cut, nothing for
-// a flat EQ; critique F16), and the six points.
+// a flat EQ), and the six points.
 export function eqCurve(gains) {
 	const xs = EQ_POINT_X;
 	const ys = gains.map(pointY);

@@ -2,7 +2,7 @@ import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAudio } from "../src/hooks/useAudio";
-import { MockAudioContext } from "./audioMock";
+import { MockAudioContext, mockMediaPlayback } from "./audioMock";
 
 // The probe needs a real decoder (tests/probeAudio.test.ts covers it). Here a
 // file is readable at once, unless a test takes the answer into its own hands.
@@ -38,31 +38,7 @@ beforeEach(() => {
   probe.manual = false;
   probe.cancel.mockClear();
   vi.stubGlobal("AudioContext", MockAudioContext);
-  let count = 0;
-  Object.defineProperty(URL, "createObjectURL", {
-    configurable: true,
-    value: vi.fn(() => `blob:test-${++count}`),
-  });
-  Object.defineProperty(URL, "revokeObjectURL", {
-    configurable: true,
-    value: vi.fn(),
-  });
-  vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
-  vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(
-    async function (this: HTMLMediaElement) {
-      Object.defineProperty(this, "paused", {
-        configurable: true,
-        value: false,
-      });
-      this.dispatchEvent(new Event("play"));
-    },
-  );
-  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(function (
-    this: HTMLMediaElement,
-  ) {
-    Object.defineProperty(this, "paused", { configurable: true, value: true });
-    this.dispatchEvent(new Event("pause"));
-  });
+  mockMediaPlayback();
 });
 afterEach(() => {
   cleanup();

@@ -53,9 +53,8 @@ export function controlMedia(sessionId, action, payload = {}) {
 	// (pageMediaFinder.js) answers "audiomod-request-media" synchronously, one
 	// "audiomod-media" event per off-page player.
 	function findPlayers() {
-		const elements = [];
+		const elements = new Set();
 		const visited = new Set();
-		let inaccessibleFrames = 0;
 
 		function scan(root) {
 			if (visited.has(root)) return;
@@ -65,7 +64,7 @@ export function controlMedia(sessionId, action, payload = {}) {
 				const tag = element.localName;
 
 				if (tag === "audio" || tag === "video") {
-					elements.push(element);
+					elements.add(element);
 				}
 
 				if (element.shadowRoot) {
@@ -76,13 +75,9 @@ export function controlMedia(sessionId, action, payload = {}) {
 					try {
 						const frameDocument = element.contentDocument;
 
-						if (frameDocument) {
-							scan(frameDocument);
-						} else {
-							inaccessibleFrames++;
-						}
+						if (frameDocument) scan(frameDocument);
 					} catch {
-						inaccessibleFrames++;
+						// Other origins can deny access to their players.
 					}
 				}
 			}
@@ -93,12 +88,8 @@ export function controlMedia(sessionId, action, payload = {}) {
 		const collect = (event) => {
 			const element = event.relatedTarget;
 
-			if (
-				element instanceof HTMLMediaElement &&
-				!element.isConnected &&
-				!elements.includes(element)
-			) {
-				elements.push(element);
+			if (element instanceof HTMLMediaElement && !element.isConnected) {
+				elements.add(element);
 			}
 		};
 
@@ -106,7 +97,7 @@ export function controlMedia(sessionId, action, payload = {}) {
 		document.dispatchEvent(new Event("audiomod-request-media"));
 		document.removeEventListener("audiomod-media", collect);
 
-		return { elements, inaccessibleFrames };
+		return elements;
 	}
 
 	// A new session for this tab: the registry holds the tab speed, the saved
@@ -282,18 +273,18 @@ export function controlMedia(sessionId, action, payload = {}) {
 			globalThis[key] = registry;
 		}
 
-		const { elements, inaccessibleFrames } = findPlayers();
+		const elements = findPlayers();
 
 		// A player that left the page gets its original settings back.
 		// A player that only loaded a new video is still the same player.
 		for (const [element, record] of registry.saved) {
-			if (!elements.includes(element)) {
+			if (!elements.has(element)) {
 				restoreRecord(element, record);
 				registry.saved.delete(element);
 			}
 		}
 
-		const changeable = elements.filter(canChangeSpeed);
+		const changeable = [...elements].filter(canChangeSpeed);
 
 		// Reset puts AudioMod's speed back to 1x. If AudioMod never changed the
 		// speed, a speed chosen in the site's own menu is left alone.
@@ -342,27 +333,15 @@ export function controlMedia(sessionId, action, payload = {}) {
 		const speed =
 			registry.rate ?? (playing ?? changeable[0])?.playbackRate ?? 1;
 
-		let speedMessage = changeable.length
-			? "Speed applies to every player on this tab. Slower playback lowers pitch."
-			: elements.length
-				? "This tab's players can't change speed (for example, live streams)."
-				: "No player found yet. The speed applies when one starts.";
-
-		if (inaccessibleFrames) {
-			speedMessage += " Some embedded frames could not be inspected.";
-		}
+		// With no player yet, users can still choose a speed for later.
+		const liveOnly = elements.size > 0 && changeable.length === 0;
 
 		return {
 			ok: true,
 			playerCount: changeable.length,
-			// Players exist but none can change speed (live streams): speed is
-			// unavailable. With no player yet it stays available, because the
-			// speed applies when one starts.
-			speedAvailable: changeable.length > 0 || elements.length === 0,
-			speedReason:
-				changeable.length === 0 && elements.length > 0 ? "live" : null,
+			speedAvailable: !liveOnly,
+			speedReason: liveOnly ? "live" : null,
 			speed,
-			speedMessage,
 		};
 	} catch (error) {
 		return {

@@ -148,7 +148,7 @@ beforeEach(async () => {
 					return [{ result: 0 }];
 				}
 
-				const [sessionId, action] = args;
+				const [sessionId, action, payload] = args;
 				scriptCalls.push(`${action}:${target.tabId}`);
 				mediaCalls.push({ tabId: target.tabId, sessionId, action });
 
@@ -157,9 +157,9 @@ beforeEach(async () => {
 						result: {
 							ok: true,
 							playerCount: 1,
-							speed: 1,
+							speed: action === "set" ? payload.value : 1,
 							speedAvailable: true,
-							speedMessage: "Speed applies to every player on this tab.",
+							speedReason: null,
 						},
 					},
 				];
@@ -428,6 +428,46 @@ describe("background with per-tab sessions", () => {
 		expect(streamFor(1).active).toBe(true);
 		expect(chrome.offscreen.createDocument).toHaveBeenCalledTimes(1);
 		expect(chrome.offscreen.closeDocument).not.toHaveBeenCalled();
+	});
+
+	it("uses the speed and reset results without scanning the page again", async () => {
+		await popup("start", 1);
+		await popup("volume", 1, { volume: 150 });
+		scriptCalls.length = 0;
+
+		expect(await popup("speed", 1, { value: 0.75 })).toMatchObject({
+			active: true,
+			tabId: 1,
+			speed: 0.75,
+			volume: 150,
+		});
+		expect(await popup("reset", 1)).toMatchObject({
+			active: true,
+			tabId: 1,
+			speed: 1,
+			volume: 100,
+			warning: "",
+		});
+		expect(scriptCalls).toEqual(["page:1", "set:1", "page:1", "reset:1"]);
+	});
+
+	it("reads the actual speed after a partial reset", async () => {
+		await popup("start", 1);
+		await popup("volume", 1, { volume: 150 });
+		const execute = chrome.scripting.executeScript.getMockImplementation();
+		chrome.scripting.executeScript.mockImplementation(async (details) => {
+			if (details.args[1] === "reset") throw new Error("Player was replaced");
+			const results = await execute(details);
+			if (details.args[1] === "read") results[0].result.speed = 1.25;
+			return results;
+		});
+
+		expect(await popup("reset", 1)).toMatchObject({
+			active: true,
+			speed: 1.25,
+			volume: 100,
+			warning: expect.stringContaining("Player was replaced"),
+		});
 	});
 
 	it("lets the page helper run before player commands, but not before restore", async () => {
