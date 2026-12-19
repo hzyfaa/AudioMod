@@ -45,7 +45,7 @@ Speed applies to every supported player in that tab, including players that star
 ### Limitations
 
 - Chrome's internal pages and the Chrome Web Store block the extension.
-- Live streams and players embedded from other sites keep their own speed. Reverb, equalizer and volume still apply.
+- Some live streams, and players embedded from other sites, keep their own speed. Reverb, equalizer and volume still apply.
 - Reloading the page resets speed.
 
 ## Development

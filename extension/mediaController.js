@@ -17,6 +17,15 @@ export function controlMedia(sessionId, action, payload = {}) {
 	const canChangeSpeed = (element) =>
 		!element.srcObject && element.duration !== Infinity;
 
+	// A spare player with nothing in it says nothing about the tab.
+	const hasSource = (element) =>
+		Boolean(
+			element.srcObject ||
+				element.currentSrc ||
+				element.getAttribute("src") ||
+				element.querySelector("source"),
+		);
+
 	function restoreRecord(element, record) {
 		element.playbackRate = record.rate;
 		element.preservesPitch = record.pitch;
@@ -333,8 +342,9 @@ export function controlMedia(sessionId, action, payload = {}) {
 		const speed =
 			registry.rate ?? (playing ?? changeable[0])?.playbackRate ?? 1;
 
-		// With no player yet, users can still choose a speed for later.
-		const liveOnly = elements.size > 0 && changeable.length === 0;
+		// With nothing loaded yet, users can still choose a speed for later.
+		const loaded = [...elements].filter(hasSource);
+		const liveOnly = loaded.length > 0 && !loaded.some(canChangeSpeed);
 
 		return {
 			ok: true,

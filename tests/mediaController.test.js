@@ -148,6 +148,22 @@ describe("general media controller", () => {
 		expect(normal.playbackRate).toBe(0.75);
 	});
 
+	// Kick keeps spare players with nothing loaded beside its live one.
+	it("ignores empty players when the only loaded one is live", () => {
+		const live = createMedia("video");
+		Object.defineProperty(live, "duration", { value: Infinity });
+		const spare = document.createElement("video");
+		document.body.append(spare);
+
+		expect(setSpeed(1.5)).toMatchObject({
+			speedAvailable: false,
+			speedReason: "live",
+		});
+
+		// It still follows the tab's speed if something loads into it later.
+		expect(spare.playbackRate).toBe(1.5);
+	});
+
 	it("reports speed as unavailable when every player is live", () => {
 		const live = createMedia("video");
 		Object.defineProperty(live, "duration", { value: Infinity });
