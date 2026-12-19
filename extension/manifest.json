@@ -2,7 +2,7 @@
 	"manifest_version": 3,
 	"name": "AudioMod",
 	"version": "1.0.0",
-	"description": "Change how a tab sounds: speed up or slow down, add reverb, shape the equalizer and boost the volume.",
+	"description": "Customize your music as it plays: slow it down or speed it up, add reverb, shape the equalizer and boost the volume.",
 	"minimum_chrome_version": "116",
 	"permissions": ["activeTab", "tabCapture", "offscreen", "scripting"],
 	"icons": {

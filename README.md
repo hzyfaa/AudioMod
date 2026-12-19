@@ -1,5 +1,5 @@
 # AudioMod
-Audio effects in two forms: a web player for local audio files, and a Chrome extension that applies the same kinds of effects to the audio of any browser tab.
+Customize how your music sounds: speed, reverb, equalizer and volume. AudioMod is a web player for your own audio files and a Chrome extension for what plays in your browser.
 
 ## Live Demo
 🔗 [Try it on Vercel](https://audio-mod.vercel.app)
